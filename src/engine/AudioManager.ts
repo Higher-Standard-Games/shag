@@ -455,6 +455,11 @@ export class AudioManager {
     this.sfxBackend.setLoopsMuted(!enabled);
   }
 
+  /** Muffle the game's effects, 0 (open) – 1, through a low-pass at `cutoffHz`; music is left clear. */
+  public setSfxMuffle(amount: number, cutoffHz: number): void {
+    this.sfxBackend.setMuffle(amount, cutoffHz);
+  }
+
   public getSfxVolume(): number {
     return this.sfxVolume;
   }

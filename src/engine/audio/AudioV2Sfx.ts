@@ -143,6 +143,10 @@ export class AudioV2Sfx {
   /** Looping sounds with the volume each was started at, kept until stopped. */
   private readonly loops = new Map<StaticSound, number>();
   private loopsMuted = false;
+  /** How muffled every effect is, 0 (open) – 1, and the low-pass doing it once one is asked for. */
+  private muffle = 0;
+  private muffleCutoffHz = 20000;
+  private muffleFilter: BiquadFilterNode | null = null;
   private readonly warnedMissing = new Set<string>();
 
   async init(scene?: Scene): Promise<void> {
@@ -162,6 +166,48 @@ export class AudioV2Sfx {
     this.muted = muted;
     this.playbackEpoch++;
     if (this.sfxBus) this.sfxBus.volume = muted ? 0 : this.volume;
+  }
+
+  /**
+   * Muffle every effect through a low-pass at `cutoffHz`, or open it again
+   * with `amount` 0, as a highlight reel's two ends do under the blur. The
+   * filter goes in once, between the effects bus and the main bus, and stays.
+   */
+  setMuffle(amount: number, cutoffHz: number): void {
+    this.muffle = Math.max(0, Math.min(1, amount));
+    this.muffleCutoffHz = cutoffHz;
+    this.applyMuffle();
+  }
+
+  private applyMuffle(): void {
+    if (!this.muffleFilter) {
+      if (this.muffle <= 0) return;
+      const out = (this.sfxBus as unknown as { _outNode?: AudioNode | null } | null)?._outNode;
+      const main = (this.engine?.defaultMainBus as unknown as { _inNode?: AudioNode | null } | null)?._inNode;
+      if (!out || !main) return;
+      const filter = out.context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.Q.value = 0.7;
+      out.disconnect(main);
+      out.connect(filter);
+      filter.connect(main);
+      this.muffleFilter = filter;
+    }
+    const cutoff = this.muffle > 0 ? this.muffleCutoffHz : 20000;
+    this.muffleFilter.frequency.setTargetAtTime(cutoff, this.muffleFilter.context.currentTime, 0.02);
+  }
+
+  /** Take the low-pass out again, wiring the effects bus back as Babylon left it, so disposing it finds its own connection. */
+  private unmuffle(): void {
+    const filter = this.muffleFilter;
+    if (!filter) return;
+    this.muffleFilter = null;
+    const out = (this.sfxBus as unknown as { _outNode?: AudioNode | null } | null)?._outNode;
+    const main = (this.engine?.defaultMainBus as unknown as { _inNode?: AudioNode | null } | null)?._inNode;
+    filter.disconnect();
+    if (!out || !main) return;
+    out.disconnect(filter);
+    out.connect(main);
   }
 
   setChannelVolume(channel: SfxChannel, volume: number): void {
@@ -323,6 +369,7 @@ export class AudioV2Sfx {
     this.listenerNode = null;
     for (const channelBus of this.channelBuses.values()) channelBus.dispose();
     this.channelBuses.clear();
+    this.unmuffle();
     this.sfxBus = null;
     this.engine?.dispose();
     this.engine = null;
@@ -370,6 +417,7 @@ export class AudioV2Sfx {
           this.engine = engine;
           this.sfxBus = bus;
           bus.volume = this.muted ? 0 : this.volume;
+          this.applyMuffle();
           this.followView();
           this.syncListener();
           devLog("[AudioManager] Babylon Audio V2 SFX backend ready");

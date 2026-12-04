@@ -114,7 +114,8 @@ try {
     if (lead !== last || (Date.now() - t0) % 120_000 < 10_000)
       log(`${Math.round((Date.now() - t0) / 1000)}s`, status, `(heap ${heap} MB)`);
     last = lead;
-    if (/^(Video ready|Export failed|Export cancelled)/.test(status)) break;
+    if (/^Video ready/.test(status)) break;
+    if (/^(Export failed|Export cancelled)/.test(status)) throw new Error(status);
   }
   const size = await b.ev("(async () => { const p = await import('/src/games/fps/client/video/ExportPage.ts'); window.__file = await p.exportSession.file(); return window.__file.size; })()");
   if (!size) throw new Error(`no finished video: ${last}`);

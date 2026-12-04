@@ -104,7 +104,10 @@ duration and tracks at the end, and any page errors.
   with a lost graphics context or the machine swaps.
 - **"Audio listener traversal diverged"** means the two passes disagreed on
   the camera path; that is a bug in the code, not in the setup. Note the demo
-  and the time and report it rather than retrying in a loop.
+  and the time and report it rather than retrying in a loop. A known case: a
+  shot whose camera chases a ragdoll after its player dies. Havok's world
+  differs slightly between the passes, so the body drifts by a fraction of a
+  unit. A different reel length picks other shots and may avoid it.
 - **The copy out of the browser** goes through CDP in 4 MiB chunks; a full
   match is 0.5-1 GB and takes a minute or two to copy.
 - **Two known log lines are harmless:** "Mediabunny was loaded twice" comes
