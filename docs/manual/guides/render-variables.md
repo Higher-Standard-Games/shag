@@ -127,6 +127,32 @@ is on, bloom and vignette are off, so bare paper stays paper. These are
 ordinary cvars registered by `PostProcessingManager`, so `cvarlist
 r_watercolor` lists them. All apply at once.
 
+`r_watercolor_mode` picks how the paint is made. 0 (the default) is the
+screen-space route above. 1 paints in texture space instead, as hand-painted
+watercolour games do: when a map loads, `PaintedLightmaps` repaints each 2D
+lightmap with brush dabs, a wet-paper water simulation that pools pigment at
+the edges of each wash, and paper granulation, then swaps the painted copy in.
+The paint is baked once on a worker, so it is fixed to the world and costs
+nothing per frame. The post chain then only adds the ink outline and the paper
+colour; wobble, relief, grain and screen dabs are off, and the flat tones skip
+the painted materials. The painter has its own cvars, each applied with a
+repaint:
+
+| Variable | Meaning |
+| --- | --- |
+| `r_watercolor_paint_scale` | Upscale of the lightmap before painting (1-4, default 2) |
+| `r_watercolor_paint_spacing`, `_dab_length`, `_dab_width` | Brush dab grid and shape, in painted texels |
+| `r_watercolor_paint_flow` | Size of the world noise that steers the strokes |
+| `r_watercolor_paint_steps` | Water simulation steps |
+| `r_watercolor_paint_pool` | Pigment pooled at drying edges |
+| `r_watercolor_paint_seep` | How far the wet front seeps |
+| `r_watercolor_paint_grain` | Granulation from the paper height |
+| `r_watercolor_paint_seed` | Seed of the dabs |
+
+Texture mode is experimental. It paints only 2D lightmaps on Standard
+materials; layered (FBSP) lightmap arrays and shader materials keep the
+screen-space look. Detail is limited by the lightmap resolution.
+
 `r_picmip` controls static opaque BSP base textures on the next map load. The
 default is 0 (full resolution); 1 halves both dimensions, 2 quarters them, and
 8 selects flat color. The Video → Advanced section exposes Full, Soft, Softer,

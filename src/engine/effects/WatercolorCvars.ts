@@ -7,6 +7,7 @@
 import type { CvarOptions } from "../core/Cvar";
 import { DEFAULT_WASH_TONES, type WashTonesSettings } from "./WashTonesPlugin";
 import { DEFAULT_WATERCOLOR, type WatercolorSettings } from "./WatercolorPostProcess";
+import { DEFAULT_PAINT, type PaintParams } from "./WatercolorTexturePainter";
 
 type Rgb = [number, number, number];
 
@@ -309,6 +310,113 @@ export const WATERCOLOR_TONE_CVARS: readonly ToneCvar[] = [
     description: "Size of the tone borders' noise blotches, world units",
   },
 ];
+
+/** A cvar for one number of the texture-space painter (r_watercolor_mode 1). */
+interface TextureCvar extends Tunable {
+  key: keyof PaintParams | "scale";
+}
+
+const p = DEFAULT_PAINT;
+
+/** Paint texels per lightmap texel. */
+export const DEFAULT_PAINT_SCALE = 2;
+
+export const WATERCOLOR_TEXTURE_CVARS: readonly TextureCvar[] = [
+  {
+    name: "r_watercolor_paint_scale",
+    key: "scale",
+    default: DEFAULT_PAINT_SCALE,
+    min: 1,
+    max: 4,
+    description: "Texture mode: paint texels per lightmap texel (1-4)",
+  },
+  {
+    name: "r_watercolor_paint_spacing",
+    key: "spacing",
+    default: 6,
+    min: 2,
+    max: 40,
+    description: "Texture mode: brush dab spacing, paint texels",
+  },
+  {
+    name: "r_watercolor_paint_dab_length",
+    key: "dabLength",
+    default: p.dabLength,
+    min: 0.5,
+    max: 8,
+    description: "Texture mode: dab length, multiples of the spacing",
+  },
+  {
+    name: "r_watercolor_paint_dab_width",
+    key: "dabWidth",
+    default: p.dabWidth,
+    min: 0.5,
+    max: 4,
+    description: "Texture mode: dab width, multiples of the spacing",
+  },
+  {
+    name: "r_watercolor_paint_flow",
+    key: "flowScale",
+    default: 96,
+    min: 1,
+    max: 2048,
+    description: "Texture mode: size of the dabs' world-fixed direction field, world units",
+  },
+  {
+    name: "r_watercolor_paint_steps",
+    key: "steps",
+    default: p.steps,
+    min: 0,
+    max: 120,
+    description: "Texture mode: wet-paper simulation steps (0 none)",
+  },
+  {
+    name: "r_watercolor_paint_pool",
+    key: "edgeEvaporate",
+    default: p.edgeEvaporate,
+    min: 0,
+    max: 0.3,
+    description: "Texture mode: how fast wash edges dry, which pools pigment there",
+  },
+  {
+    name: "r_watercolor_paint_seep",
+    key: "seep",
+    default: p.seep,
+    min: 0,
+    max: 1,
+    description: "Texture mode: how readily water seeps into dry paper",
+  },
+  {
+    name: "r_watercolor_paint_grain",
+    key: "grain",
+    default: 0.2,
+    min: 0,
+    max: 1,
+    description: "Texture mode: granulation",
+  },
+  {
+    name: "r_watercolor_paint_seed",
+    key: "seed",
+    default: p.seed,
+    min: 0,
+    max: 100000,
+    description: "Texture mode: seed of the brushwork",
+  },
+];
+
+/** The texture-space painter's settings and paint scale as the cvars read now. */
+export function readTextureSettings(read: { number(name: string): number }): {
+  scale: number;
+  paint: Partial<PaintParams>;
+} {
+  const paint: Record<string, number> = {};
+  let scale = DEFAULT_PAINT_SCALE;
+  for (const c of WATERCOLOR_TEXTURE_CVARS) {
+    if (c.key === "scale") scale = Math.round(read.number(c.name));
+    else paint[c.key] = read.number(c.name);
+  }
+  return { scale, paint: paint as Partial<PaintParams> };
+}
 
 /** Cvar options for a tunable: floats with a range, colours as strings. */
 export function cvarOptions(c: Tunable, onChange: () => void): CvarOptions {
