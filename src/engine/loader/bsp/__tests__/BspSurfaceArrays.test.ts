@@ -135,6 +135,16 @@ describe("texture-array surface merging", () => {
     expect(merged.material).toBeInstanceOf(PBRMaterial);
     expect(merged.material?.pluginManager?.getPlugin("BspSurfaceArray")).toBeInstanceOf(BspSurfaceArrayPlugin);
   });
+  it("builds a large group as several arrays of at most maxLayers surfaces", () => {
+    for (let index = 1; index <= 5; index++) surface(index, `textures/t${index}`);
+    expect(mergeBspSurfaceArrays({ worldMesh: world } as BspMeshBuildResult, { maxLayers: 2 })).toEqual({
+      merged: 4,
+      meshes: 2,
+      arrays: 2,
+    });
+    expect(scene.getMeshByName("bsp_tex_5")?.isDisposed()).toBe(false);
+  });
+
   it("leaves every surface alone with r_surface_arrays 0", () => {
     surface(1, "textures/a");
     surface(2, "textures/b");
