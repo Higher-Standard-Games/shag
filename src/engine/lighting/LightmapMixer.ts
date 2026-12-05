@@ -3,8 +3,8 @@
  * sun at several hours, the moon) and mixed live on the GPU, so the baked
  * light can follow a clock (see the game modules guide in the manual).
  *
- * The sets come from a sidecar written next to the BSP by a map compiler that
- * bakes them. They share the BSP's lightmap pages, so every
+ * The sets come from a sidecar written next to the BSP by the block map
+ * compiler (`src/cli/blockmap/DayCycle.ts`). They share the BSP's lightmap pages, so every
  * set of page `p` lines up with the page a surface already samples. The pages
  * are split into runs that fit `MAX_ARRAY_LAYERS` with every set: one texture
  * array per run, set `s` of the run's page `q` at layer `s * runPages + q`,
