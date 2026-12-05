@@ -44,6 +44,7 @@ const STATIC_PLUGINS = new Set([
   "BspSurfaceArray",
   "BspVertexLighting",
   "AtmosphericFog",
+  "WashTones",
   "PBRBRDF",
   "PBRClearCoat",
   "PBRIridescence",

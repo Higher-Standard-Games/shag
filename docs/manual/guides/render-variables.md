@@ -99,6 +99,34 @@ their eyes rather than the device. They are ordinary cvars registered by
 `PostProcessingManager`, not `RenderVars`, so `cvarlist r_color` lists them and
 `render list` does not.
 
+`r_watercolor` 1 repaints the frame as a watercolour on paper. It switches
+on two things together. `WatercolorPostProcess` turns the frame into pigment
+density and lays it on a procedural paper, with wet edges, edge darkening,
+colour bleeding across depth edges, granulation and a wobbling ink outline
+from depth. `WashTonesPlugin` flattens the lighting of Standard materials,
+the BSP world's lightmaps included, into three painted tones whose borders
+follow a world-space noise, so they stay on surfaces as the view turns.
+`r_watercolor_tones` 0 keeps the shading smooth.
+
+Every setting of both parts has its own `r_watercolor_*` cvar, so a game can
+tune the style in its config (`src/engine/effects/WatercolorCvars.ts` lists
+them with their ranges):
+
+| Group | Variables |
+| --- | --- |
+| Paint | `strength`, `darkest`, `pigment` (0 the scene's colours, 1 one pigment), `pigment_color`, `paper_color`, `wobble`, `wobble_scale`, `distance_fade`, `sky_wash` |
+| Edges | `blur`, `edge_darken`, `gaps`, `bleed`, `wet_edge` |
+| Paper | `grain`, `relief`, `paper_zoom` |
+| Ink outline | `outline`, `outline_width`, `outline_wobble`, `outline_threshold`, `ink_color` |
+| Brush dabs | `dabs` (0 off), `dab_length`, `dab_width` |
+| Flat tones | `tone_deep`, `tone_shade`, `tone_lit`, `tone_cut_deep`, `tone_cut_lit`, `tone_full`, `tone_softness`, `tone_uneven`, `tone_blotch` |
+
+Colours are `"r g b"` strings (0-1). Brush dabs are experimental: they sit on
+a screen-anchored grid and slide a little over moving objects. While the style
+is on, bloom and vignette are off, so bare paper stays paper. These are
+ordinary cvars registered by `PostProcessingManager`, so `cvarlist
+r_watercolor` lists them. All apply at once.
+
 `r_picmip` controls static opaque BSP base textures on the next map load. The
 default is 0 (full resolution); 1 halves both dimensions, 2 quarters them, and
 8 selects flat color. The Video → Advanced section exposes Full, Soft, Softer,

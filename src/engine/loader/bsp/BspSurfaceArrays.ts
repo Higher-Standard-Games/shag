@@ -43,6 +43,7 @@ const SHARED_PLUGINS = new Set([
   "PBRBRDF",
   "PBRClearCoat",
   "PBRIridescence",
+  "WashTones",
   "PBRSheen",
   "Sheen",
   "PBRSubSurface",

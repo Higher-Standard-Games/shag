@@ -22,6 +22,15 @@ import { devLog } from "../core/DevLog";
 import { EventBus } from "../core/EventBus";
 import { CelOutlinePostProcess } from "./CelOutlinePostProcess";
 import { asColorVisionType, ColorCorrectionPostProcess } from "./ColorCorrectionPostProcess";
+import { setWashTones, setWashTonesSettings } from "./WashTonesPlugin";
+import {
+  cvarOptions,
+  readPaintSettings,
+  readToneSettings,
+  WATERCOLOR_PAINT_CVARS,
+  WATERCOLOR_TONE_CVARS,
+} from "./WatercolorCvars";
+import { WatercolorPostProcess } from "./WatercolorPostProcess";
 
 export interface PostProcessingSettings {
   // Master toggle
@@ -153,6 +162,7 @@ export class PostProcessingManager {
     this.createPipeline();
     this.setupEventListeners();
     this.initCelOutline(scene, camera);
+    this.initWatercolor(scene, camera);
     this.initColorCorrection(scene, camera);
 
     devLog("[PostProcessingManager] Initialized with default settings");
@@ -198,6 +208,7 @@ export class PostProcessingManager {
 
     // Rebind cel outline to new camera
     CelOutlinePostProcess.getInstance().setCamera(camera);
+    WatercolorPostProcess.getInstance().setCamera(camera);
     ColorCorrectionPostProcess.getInstance().setCamera(camera);
 
     // Recreate the pipelines to ensure they are attached to the new camera
@@ -251,8 +262,11 @@ export class PostProcessingManager {
       return;
     }
 
+    // A watercolour is paper and pigment: bare paper must not bloom or vignette
+    const painting = WatercolorPostProcess.getInstance().isEnabled();
+
     // Bloom
-    this.pipeline.bloomEnabled = s.bloom.enabled && s.bloom.weight > 0;
+    this.pipeline.bloomEnabled = s.bloom.enabled && s.bloom.weight > 0 && !painting;
     if (this.pipeline.bloomEnabled) {
       this.pipeline.bloomThreshold = s.bloom.threshold;
       this.pipeline.bloomWeight = s.bloom.weight;
@@ -267,8 +281,8 @@ export class PostProcessingManager {
       this.pipeline.imageProcessing.exposure = s.colorGrading.exposure;
 
       // Vignette
-      this.pipeline.imageProcessing.vignetteEnabled = s.vignette.enabled;
-      if (s.vignette.enabled) {
+      this.pipeline.imageProcessing.vignetteEnabled = s.vignette.enabled && !painting;
+      if (s.vignette.enabled && !painting) {
         this.pipeline.imageProcessing.vignetteWeight = s.vignette.weight;
         this.pipeline.imageProcessing.vignetteColor = new Color4(
           s.vignette.color.r,
@@ -527,6 +541,8 @@ export class PostProcessingManager {
       this.ssaoPipeline = null;
     }
     CelOutlinePostProcess.getInstance().dispose();
+    WatercolorPostProcess.getInstance().dispose();
+    if (this.scene) setWashTones(this.scene, false);
     ColorCorrectionPostProcess.getInstance().dispose();
     if (this._cameraChangeUnsub) {
       this._cameraChangeUnsub();
@@ -576,6 +592,52 @@ export class PostProcessingManager {
       onChange: apply,
     });
     apply();
+  }
+
+  // ==================== Watercolour ====================
+
+  /**
+   * The watercolour style: r_watercolor switches on the painting pass and the
+   * flat tones together; an r_watercolor_* cvar tunes each of their settings
+   * (WatercolorCvars).
+   */
+  private initWatercolor(scene: Scene, camera: Camera | null): void {
+    const pass = WatercolorPostProcess.getInstance();
+    pass.init(scene, camera);
+
+    const applyTones = () => setWashTones(scene, Cvar.getBool("r_watercolor") && Cvar.getBool("r_watercolor_tones"));
+    const applyEnabled = () => {
+      pass.setEnabled(Cvar.getBool("r_watercolor"));
+      applyTones();
+      // The passes went on the camera behind the pipeline's back; rebuilding
+      // also re-applies settings, so bloom and vignette follow the switch
+      this.rebuild();
+      ColorCorrectionPostProcess.getInstance().keepLast();
+    };
+    const read = { number: (n: string) => Cvar.getNumber(n), string: (n: string) => Cvar.getString(n) };
+    const applyPaint = () => pass.set(readPaintSettings(read));
+    const applyToneSettings = () => setWashTonesSettings(scene, readToneSettings(read));
+
+    Cvar.register("r_watercolor", 0, {
+      type: "int",
+      min: 0,
+      max: 1,
+      description: "Watercolour style: paint the frame on paper with flat tones (0/1)",
+      onChange: applyEnabled,
+    });
+    Cvar.register("r_watercolor_tones", 1, {
+      type: "int",
+      min: 0,
+      max: 1,
+      description: "Watercolour: flatten lighting into three painted tones (0/1)",
+      onChange: applyTones,
+    });
+    for (const c of WATERCOLOR_PAINT_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyPaint));
+    for (const c of WATERCOLOR_TONE_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyToneSettings));
+
+    applyPaint();
+    applyToneSettings();
+    if (Cvar.getBool("r_watercolor")) applyEnabled();
   }
 
   // ==================== Cel Outline ====================
