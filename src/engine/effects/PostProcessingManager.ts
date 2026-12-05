@@ -22,6 +22,8 @@ import { devLog } from "../core/DevLog";
 import { EventBus } from "../core/EventBus";
 import { CelOutlinePostProcess } from "./CelOutlinePostProcess";
 import { asColorVisionType, ColorCorrectionPostProcess } from "./ColorCorrectionPostProcess";
+import { setWashTones } from "./WashTonesPlugin";
+import { WatercolorPostProcess } from "./WatercolorPostProcess";
 
 export interface PostProcessingSettings {
   // Master toggle
@@ -153,6 +155,7 @@ export class PostProcessingManager {
     this.createPipeline();
     this.setupEventListeners();
     this.initCelOutline(scene, camera);
+    this.initWatercolor(scene, camera);
     this.initColorCorrection(scene, camera);
 
     devLog("[PostProcessingManager] Initialized with default settings");
@@ -198,6 +201,7 @@ export class PostProcessingManager {
 
     // Rebind cel outline to new camera
     CelOutlinePostProcess.getInstance().setCamera(camera);
+    WatercolorPostProcess.getInstance().setCamera(camera);
     ColorCorrectionPostProcess.getInstance().setCamera(camera);
 
     // Recreate the pipelines to ensure they are attached to the new camera
@@ -251,8 +255,11 @@ export class PostProcessingManager {
       return;
     }
 
+    // A watercolour is paper and pigment: bare paper must not bloom or vignette
+    const painting = WatercolorPostProcess.getInstance().isEnabled();
+
     // Bloom
-    this.pipeline.bloomEnabled = s.bloom.enabled && s.bloom.weight > 0;
+    this.pipeline.bloomEnabled = s.bloom.enabled && s.bloom.weight > 0 && !painting;
     if (this.pipeline.bloomEnabled) {
       this.pipeline.bloomThreshold = s.bloom.threshold;
       this.pipeline.bloomWeight = s.bloom.weight;
@@ -267,8 +274,8 @@ export class PostProcessingManager {
       this.pipeline.imageProcessing.exposure = s.colorGrading.exposure;
 
       // Vignette
-      this.pipeline.imageProcessing.vignetteEnabled = s.vignette.enabled;
-      if (s.vignette.enabled) {
+      this.pipeline.imageProcessing.vignetteEnabled = s.vignette.enabled && !painting;
+      if (s.vignette.enabled && !painting) {
         this.pipeline.imageProcessing.vignetteWeight = s.vignette.weight;
         this.pipeline.imageProcessing.vignetteColor = new Color4(
           s.vignette.color.r,
@@ -527,6 +534,8 @@ export class PostProcessingManager {
       this.ssaoPipeline = null;
     }
     CelOutlinePostProcess.getInstance().dispose();
+    WatercolorPostProcess.getInstance().dispose();
+    if (this.scene) setWashTones(this.scene, false);
     ColorCorrectionPostProcess.getInstance().dispose();
     if (this._cameraChangeUnsub) {
       this._cameraChangeUnsub();
@@ -576,6 +585,93 @@ export class PostProcessingManager {
       onChange: apply,
     });
     apply();
+  }
+
+  // ==================== Watercolour ====================
+
+  /**
+   * The watercolour style: r_watercolor switches on the painting pass and the
+   * flat tones together; a few cvars tune it.
+   */
+  private initWatercolor(scene: Scene, camera: Camera | null): void {
+    const pass = WatercolorPostProcess.getInstance();
+    pass.init(scene, camera);
+
+    const applyTones = () => setWashTones(scene, Cvar.getBool("r_watercolor") && Cvar.getBool("r_watercolor_tones"));
+    const applyEnabled = () => {
+      pass.setEnabled(Cvar.getBool("r_watercolor"));
+      applyTones();
+      // rebuild() re-applies settings, so bloom and vignette follow the switch
+      ColorCorrectionPostProcess.getInstance().keepLast();
+    };
+    const applySettings = () =>
+      pass.set({
+        strength: Cvar.getNumber("r_watercolor_strength"),
+        pigment: Cvar.getNumber("r_watercolor_pigment"),
+        pigmentColor: parseRgb(Cvar.getString("r_watercolor_pigment_color"), pass.settings.pigmentColor),
+        outline: Cvar.getNumber("r_watercolor_outline"),
+        grain: Cvar.getNumber("r_watercolor_grain"),
+        dabs: Cvar.getNumber("r_watercolor_dabs"),
+      });
+
+    Cvar.register("r_watercolor", 0, {
+      type: "int",
+      min: 0,
+      max: 1,
+      description: "Watercolour style: paint the frame on paper with flat tones (0/1)",
+      onChange: applyEnabled,
+    });
+    Cvar.register("r_watercolor_tones", 1, {
+      type: "int",
+      min: 0,
+      max: 1,
+      description: "Watercolour: flatten lighting into three painted tones (0/1)",
+      onChange: applyTones,
+    });
+    Cvar.register("r_watercolor_strength", 0.8, {
+      type: "float",
+      min: 0.1,
+      max: 2,
+      description: "Watercolour: how much pigment the paint carries",
+      onChange: applySettings,
+    });
+    Cvar.register("r_watercolor_pigment", 0, {
+      type: "float",
+      min: 0,
+      max: 1,
+      description: "Watercolour: 0 the scene's colours, 1 a single pigment (r_watercolor_pigment_color)",
+      onChange: applySettings,
+    });
+    Cvar.register("r_watercolor_pigment_color", "0.43 0.53 0.79", {
+      type: "string",
+      description: 'Watercolour: the single pigment on paper, "r g b" (0-1)',
+      onChange: applySettings,
+    });
+    Cvar.register("r_watercolor_outline", 0.3, {
+      type: "float",
+      min: 0,
+      max: 1,
+      description: "Watercolour: strength of the ink outline",
+      onChange: applySettings,
+    });
+    Cvar.register("r_watercolor_grain", 0.25, {
+      type: "float",
+      min: 0,
+      max: 1,
+      description: "Watercolour: pigment settling into the paper's grain",
+      onChange: applySettings,
+    });
+    Cvar.register("r_watercolor_dabs", 0, {
+      developer: true,
+      type: "float",
+      min: 0,
+      max: 1,
+      description: "Watercolour: brush dabs (experimental: they slide a little over moving objects)",
+      onChange: applySettings,
+    });
+
+    applySettings();
+    if (Cvar.getBool("r_watercolor")) applyEnabled();
   }
 
   // ==================== Cel Outline ====================
@@ -682,4 +778,11 @@ export class PostProcessingManager {
 
     devLog("[PostProcessingManager] Weapon outline cvars registered");
   }
+}
+
+/** Parse "r g b" (0-1); the fallback for anything else. */
+function parseRgb(value: string, fallback: [number, number, number]): [number, number, number] {
+  const parts = value.trim().split(/\s+/).map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return fallback;
+  return [parts[0], parts[1], parts[2]].map((n) => Math.max(0, Math.min(1, n))) as [number, number, number];
 }

@@ -1,0 +1,105 @@
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Scene } from "@babylonjs/core/scene";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { getWashTones, setWashTones, WashTonesPlugin } from "../WashTonesPlugin";
+import { pigmentAbsorbance, ViewAngles, WatercolorPostProcess } from "../WatercolorPostProcess";
+
+let engine: NullEngine;
+let scene: Scene;
+const watercolor = WatercolorPostProcess.getInstance();
+
+beforeEach(() => {
+  engine = new NullEngine();
+  engine.getCaps().textureHalfFloatRender = true;
+  scene = new Scene(engine);
+});
+afterEach(() => {
+  watercolor.dispose();
+  setWashTones(scene, false);
+  scene.dispose();
+  engine.dispose();
+});
+
+describe("watercolour passes", () => {
+  it("attaches four passes and its own depth target, and removes them again", () => {
+    const camera = new FreeCamera("world", Vector3.Zero(), scene);
+    watercolor.init(scene, camera);
+    expect(watercolor.getPasses()).toHaveLength(0);
+    watercolor.setEnabled(true);
+    expect(watercolor.getPasses().map((p) => p.name)).toEqual([
+      "watercolorDensity",
+      "watercolorBlur",
+      "watercolorBlur",
+      "watercolorComposite",
+    ]);
+    expect(camera.customRenderTargets).toHaveLength(1);
+    const depth = camera.customRenderTargets[0];
+    watercolor.setEnabled(false);
+    expect(watercolor.getPasses()).toHaveLength(0);
+    expect(camera.customRenderTargets).toHaveLength(0);
+    expect(scene.textures).not.toContain(depth);
+  });
+
+  it("follows a camera change", () => {
+    const first = new FreeCamera("first", Vector3.Zero(), scene);
+    const second = new FreeCamera("second", Vector3.Zero(), scene);
+    watercolor.init(scene, first);
+    watercolor.setEnabled(true);
+    watercolor.setCamera(second);
+    expect(first.customRenderTargets).toHaveLength(0);
+    expect(second.customRenderTargets).toHaveLength(1);
+    expect(watercolor.getPasses()).toHaveLength(4);
+  });
+});
+
+describe("pigment and paper maths", () => {
+  it("normalises a pigment's absorbance to a mean of 1", () => {
+    const abs = pigmentAbsorbance([0.43, 0.53, 0.79], [0.957, 0.937, 0.89]);
+    expect((abs[0] + abs[1] + abs[2]) / 3).toBeCloseTo(1, 6);
+    // A blue pigment absorbs red most and blue least
+    expect(abs[0]).toBeGreaterThan(abs[1]);
+    expect(abs[1]).toBeGreaterThan(abs[2]);
+  });
+
+  it("keeps yaw continuous where atan2 wraps, so the paper does not jump", () => {
+    const view = new ViewAngles();
+    const at = (yaw: number) => ({ x: Math.sin(yaw), y: 0, z: Math.cos(yaw) });
+    view.update(at(Math.PI - 0.01));
+    view.update(at(-Math.PI + 0.01));
+    expect(view.yaw).toBeCloseTo(Math.PI + 0.01, 6);
+    const [x] = view.paperOffset(720, 1);
+    expect(x).toBeCloseTo((Math.PI + 0.01) * 720, 3);
+  });
+});
+
+describe("flat tones plugin", () => {
+  it("is added to Standard materials only when switched on", () => {
+    const standard = new StandardMaterial("standard", scene);
+    const pbr = new PBRMaterial("pbr", scene);
+    expect(standard.pluginManager?.getPlugin("WashTones")).toBeFalsy();
+    setWashTones(scene, true);
+    expect(getWashTones().enabled).toBe(true);
+    expect(standard.pluginManager?.getPlugin("WashTones")).toBeInstanceOf(WashTonesPlugin);
+    expect(pbr.pluginManager?.getPlugin("WashTones")).toBeFalsy();
+    const later = new StandardMaterial("later", scene);
+    expect(later.pluginManager?.getPlugin("WashTones")).toBeInstanceOf(WashTonesPlugin);
+    setWashTones(scene, false);
+    expect(getWashTones().enabled).toBe(false);
+  });
+
+  it("has GLSL and WGSL code at the same injection point", () => {
+    const plugin = new WashTonesPlugin(new StandardMaterial("m", scene));
+    for (const language of [ShaderLanguage.GLSL, ShaderLanguage.WGSL]) {
+      expect(plugin.isCompatible(language)).toBe(true);
+      const code = plugin.getCustomCode("fragment", language);
+      expect(code?.CUSTOM_FRAGMENT_BEFORE_FOG).toContain("washTones");
+      expect(code?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("washFbm");
+    }
+    expect(plugin.getCustomCode("vertex", ShaderLanguage.GLSL)).toBeNull();
+  });
+});

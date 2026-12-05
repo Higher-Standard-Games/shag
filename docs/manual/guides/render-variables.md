@@ -99,6 +99,24 @@ their eyes rather than the device. They are ordinary cvars registered by
 `PostProcessingManager`, not `RenderVars`, so `cvarlist r_color` lists them and
 `render list` does not.
 
+`r_watercolor` 1 repaints the frame as a watercolour on paper. It switches
+on two things together. `WatercolorPostProcess` turns the frame into pigment
+density and lays it on a procedural paper, with wet edges, edge darkening,
+colour bleeding across depth edges, granulation and a wobbling ink outline
+from depth. `WashTonesPlugin` flattens the lighting of Standard materials,
+the BSP world's lightmaps included, into three painted tones whose borders
+follow a world-space noise, so they stay on surfaces as the view turns.
+`r_watercolor_tones` 0 keeps the shading smooth. The other settings are
+`r_watercolor_strength` (how much pigment the paint carries, default 0.8),
+`r_watercolor_pigment` (0 keeps the scene's colours, 1 paints everything in
+the one pigment set by `r_watercolor_pigment_color`, `"r g b"`),
+`r_watercolor_outline` (0.3) and `r_watercolor_grain` (0.25).
+`r_watercolor_dabs` (developer, default 0) adds brush dabs; they sit on a
+screen-anchored grid and slide a little over moving objects. While the style
+is on, bloom and vignette are off, so bare paper stays paper. These are
+ordinary cvars registered by `PostProcessingManager`, so `cvarlist
+r_watercolor` lists them. All apply at once.
+
 `r_picmip` controls static opaque BSP base textures on the next map load. The
 default is 0 (full resolution); 1 halves both dimensions, 2 quarters them, and
 8 selects flat color. The Video → Advanced section exposes Full, Soft, Softer,
