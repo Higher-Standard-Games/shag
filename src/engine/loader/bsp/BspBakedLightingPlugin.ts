@@ -85,8 +85,10 @@ export class BspBakedLightingPlugin extends MaterialPluginBase {
   constructor(
     material: StandardMaterial | PBRMaterial,
     public profile: BspLightingProfile,
-    private readonly direction: BaseTexture | null,
-    private readonly layers: BaseTexture | null,
+    /** Deluxe (light direction) pages, or null. */
+    public readonly direction: BaseTexture | null,
+    /** Layered lightmap pages of an FBSP map, or null. */
+    public readonly layers: BaseTexture | null,
     private readonly gloss: BaseTexture | null,
     private readonly strength: number,
     private readonly exponent: number,

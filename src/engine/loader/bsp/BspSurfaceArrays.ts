@@ -210,6 +210,12 @@ export interface SurfaceArrayOptions {
    * test, or not at all. Animated surfaces never merge. Off by default.
    */
   alphaTested?: boolean;
+  /**
+   * Most surfaces in one texture array. A larger group is built as several
+   * arrays of at most this many layers (WebGPU allows 256 per array). Unset,
+   * each group is one array, however large.
+   */
+  maxLayers?: number;
 }
 
 /** A still, alpha-tested map surface the builder left out of the merge. */
@@ -272,7 +278,7 @@ export function mergeBspSurfaceArrays(
     Texture.SerializeBuffers = serializeBuffers;
   }
   try {
-    mergeGroups(groups, scene, outcome, world);
+    mergeGroups(groups, scene, outcome, world, options.maxLayers);
   } finally {
     // Admitted surfaces left on their own stay as the builder made them
     for (const [mesh, alphaIndex] of admitted) {
@@ -284,9 +290,23 @@ export function mergeBspSurfaceArrays(
   return outcome;
 }
 
-function mergeGroups(groups: Map<string, Mesh[]>, scene: Scene, outcome: SurfaceArrayResult, world: Mesh): void {
+/** Each group as it is, or cut into runs of at most `maxLayers` surfaces. */
+function* runsOf(groups: Iterable<Mesh[]>, maxLayers: number | undefined): Generator<Mesh[]> {
+  for (const members of groups) {
+    if (!maxLayers || members.length <= maxLayers) yield members;
+    else for (let start = 0; start < members.length; start += maxLayers) yield members.slice(start, start + maxLayers);
+  }
+}
+
+function mergeGroups(
+  groups: Map<string, Mesh[]>,
+  scene: Scene,
+  outcome: SurfaceArrayResult,
+  world: Mesh,
+  maxLayers?: number,
+): void {
   const arrays: BaseTexture[] = [];
-  for (const members of groups.values()) {
+  for (const members of runsOf(groups.values(), maxLayers)) {
     if (members.length < 2) continue;
     const materials = members.map((mesh) => mesh.material as StandardMaterial | PBRMaterial);
     const slots = slotsOf(materials[0])!;

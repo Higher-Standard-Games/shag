@@ -220,6 +220,25 @@ function create(
   return material;
 }
 
+/** The images a glow overlay material samples, for a game that redraws it with another material. */
+export interface GlowOverlayTextures {
+  base: BaseTexture | null;
+  glow: BaseTexture | null;
+  /** Its lightmap page or layers; the base image when the surface has no lightmap. */
+  lightmap: BaseTexture | null;
+}
+
+/** The images of a material made by {@link createGlowOverlayMaterial}. Reads only. */
+export function glowOverlayTextures(material: ShaderMaterial): GlowOverlayTextures {
+  // Babylon keeps a ShaderMaterial's named samplers private, with no getter
+  const textures = (material as unknown as { _textures?: Record<string, BaseTexture> })._textures ?? {};
+  return {
+    base: textures.baseSampler ?? null,
+    glow: textures.glowSampler ?? null,
+    lightmap: textures.lightmapSampler ?? null,
+  };
+}
+
 /** Read the lightmap from array layers, the layer in lightmap U as `u + 2 * layer`. */
 function useLayeredLightmap(material: ShaderMaterial, layers: BaseTexture): void {
   if (!material.options.defines.includes("#define LAYERED_LIGHTMAP")) {

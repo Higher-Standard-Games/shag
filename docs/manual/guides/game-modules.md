@@ -133,6 +133,27 @@ Sound made in code with Web Audio, no recordings.
 | `audio/RetroAmbience.ts` | A background soundscape through a lo-fi chain: wind, rain, hum, birds and spots by kind (generator, fire, water), each following the state the game sets. |
 | `audio/music/` | Generated music. `Composer` writes a song from a style (`swing`, `ballad`, `jazz`, `tango`, `waltz`, `drift`, `tension`) and a seed, always the same song for the same pair; `Renderer` plays a score through instruments, a room and a medium (`clean`, `record`, `tape`, `radio`); `MusicPlayer` renders songs in workers (`MusicWorker`) and crossfades them; `MusicDirector` picks playlists by mood and rules from where the player is; `Theory`, `Instruments`, `Dsp` and `Wav` are the parts under them. |
 
+## Day and night lighting
+
+For maps whose baked light follows a clock. A map compiler bakes the map's
+light once per light source (sky, lamps, the sun at several hours, the moon)
+into a sidecar file next to the BSP (`DCYC`, version 1); these modules mix
+those bakes live on the GPU. Nothing here runs unless a game creates a
+`LightmapMixer`; Washoi does not.
+
+| Module | What it gives |
+| --- | --- |
+| `lighting/LightmapMixer.ts` | `parseLightmapSets` reads the sidecar; `LightmapMixer` puts every baked set of a page in texture arrays (at most `MAX_ARRAY_LAYERS`, 256, layers each) and mixes up to `MIX_SLOTS` of them per surface, on plain and layered (FBSP) lightmaps alike. Glow surfaces are redrawn as standard materials with the glow added after the light (`GlowAddPlugin`), so the mix reaches them too. |
+| `lighting/DayCycle.ts` | The mix for an hour: which sets, at what weight and tint, from `DEFAULT_DAY_CURVES` and the weather (`dayCycleMix`), and the sun's direction at that hour (`sunDirectionAt`). |
+| `lighting/GlowSurfaceArrays.ts` | `mergeGlowSurfaces` merges the mixed glow surfaces into texture-array draws, as `mergeBspSurfaceArrays` does for plain ones. |
+| `loader/bsp/TileNeighbours.ts` | The maps around the loaded one in a grid of tiles named `<stem>_<row>_<col>`, loaded ring by ring and drawn beside it, each with its lightmaps in an atlas and its surfaces merged into arrays if asked. Every neighbour mesh carries `metadata.tileNeighbour`. |
+
+Three SHAG hooks serve these modules and change nothing on their own:
+`mergeBspSurfaceArrays` takes `maxLayers` (unset, each group is one array, as
+before); `glowOverlayTextures(material)` returns a glow overlay's base, glow
+and lightmap images; and `BspBakedLightingPlugin` exposes its `direction` and
+`layers` pages read-only.
+
 ## Command-line tools
 
 | Module | What it gives |
