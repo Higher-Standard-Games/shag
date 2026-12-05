@@ -3,7 +3,8 @@
 Optional engine modules a game can build on: small helpers, render pieces and
 sprite materials that are not tied to any one game. They came from the
 research game (an isometric HD-2D game on SHAG) and are moved here in waves so
-other games can share them.
+other games can share them. Paths below are under `src/engine/` unless they
+start with `src/`.
 
 Every module here does nothing until a game imports and calls it. None is
 re-exported from an engine barrel, none registers a cvar, a command or a
@@ -33,6 +34,59 @@ Import them by path.
 | `src/engine/rendering/FilteredRenderList.ts` | `filterRenderList(target, keep)`: a render target draws only the meshes `keep` accepts from the camera's own frustum-culled list, without refilling its list from the whole scene each frame. |
 | `src/engine/rendering/TextureSampling.ts` | `TextureSampling`: switch a scene's material textures between nearest (pixel art) and their own sampling, merged map surfaces' texture arrays included, and back. `NEAREST_TEXELS` is the sampling mode used. |
 | `src/engine/sprites/SpriteMaterials.ts` | `cutoutMaterial` (alpha-tested, unlit sprite material that writes depth), `shadowMaterial` (a soft blob shadow) and `FRAME_SHEET_FRAGMENT` with the `FrameSheet` layout, for billboards drawn from a sheet of frames. |
+
+## The HD-2D look
+
+Modules for an HD-2D ("diorama") look on BSP maps: pixel-art sprites lit by
+the map's light grid, sprite stacks, pixel effects, live lights over baked
+ones, and full-screen passes. All are off until a game makes one; the game
+owns the tuning (its cvars, values and when to turn things on).
+
+### Sprites
+
+| Module | What it gives |
+| --- | --- |
+| `sprites/LitSprite.ts` | `LitSprite`: an upright, alpha-tested pixel-art quad that turns to the camera and is lit every frame from the BSP light grid (ambient plus directional, half-Lambert), with a planar shadow along the sun. `fitSpriteLight` and `usePixelSampling` are its helpers. Unlike `sprites/BillboardSprite`, it is lit per sprite from the grid and writes depth. |
+| `sprites/LitSpriteBatch.ts` | Many still `LitSprite`s (trees, bushes) in a few draws. |
+| `sprites/SpriteEdgePlugin.ts` | The dark one-pixel outline and a rim light for sprite materials. |
+| `sprites/SpriteGlow.ts` | A soft drop shadow or coloured glow behind a sprite: its silhouette grown, blurred and filled with one colour. |
+| `sprites/ModelSprite.ts` | A 3D model (skinned or not) rendered each frame from the main camera's direction into a small texture and shown as a pixel-art sprite. |
+| `sprites/RigSprite.ts`, `sprites/rig/RigFigure.ts`, `animation/RigClip.ts`, `animation/RigPoseTools.ts` | Pixel figures on skeletons: `RigClip` reads a skeleton clip from a GLB as plain numbers; `RigFigure` hangs solid shapes on its joints and rasterises them into an indexed pixel buffer from any view; `RigPoseTools` edits poses (`relaxUpperBody`, `bendJoint`, `seatPose`); `RigSprite` shows a figure on a `LitSprite`. |
+| `sprites/StackedSprite.ts`, `sprites/StackBatch.ts`, `sprites/VoxelGrid.ts` | Sprite stacks: solid-looking objects drawn as piles of pixel slices that turn with the camera. `VoxelGrid` sculpts and bakes the slices off line (`bakeStack`); `StackBatch` draws many still stacks of one model in one draw. |
+| `sprites/ScatterSprites.ts` | Thousands of small ground sprites (grass, litter, rubble) in one draw. |
+| `sprites/CritterSprites.ts`, `sprites/WalkMask.ts` | Birds, strays, rats and paper that react to a threat point; `WalkMask` is the grid of cells they may walk. |
+
+### Effects and lights
+
+| Module | What it gives |
+| --- | --- |
+| `effects/PixelParticles.ts` | Dust motes, rain or snow, and embers as glowing pixel specks, moved in the vertex shader (one draw). |
+| `effects/SmokePlumes.ts` | Chimney smoke puffs that rise, drift with the wind and fade, one draw for all plumes. |
+| `effects/Searchlight.ts`, `effects/LightShafts.ts` | Sweeping searchlight cones and placed sun shafts, both additive glows (no real light). |
+| `effects/LowMist.ts` | Low mist layers over water or a hollow, in pixel steps. |
+| `effects/Flutter.ts` | A material plugin that ripples cloth (washing, flags) along the wind. |
+| `effects/GlowMarker.ts` | A glowing ring on the ground with a column of light, to mark a usable place. |
+| `effects/SnowCover.ts` | A material plugin that whitens sky-facing surfaces, so settled snow needs no modelling. |
+| `effects/StylizedWater.ts` | A stylised, pixel-snapped water surface with shallows, foam, shore ripples and glints, as a replacement material for chosen water meshes. |
+| `effects/PixelBeams.ts`, `effects/PixelSnow.ts` | Dithered searchlight beams and falling snow drawn into an RGBA buffer, for 2D backdrops. |
+| `lighting/FlickerLights.ts`, `lighting/SwitchedLights.ts` | Live point lights (through `DynamicLightCluster`) over a map's baked lamps: lamps that flicker, and lamps that switch on during play. |
+| `lighting/GridLitMeshes.ts` | Lights static meshes placed at run time from the light grid, per vertex, as Quake 3 lights models. |
+| `lighting/CasterShadowMap.ts`, `loader/bsp/BspCasterShadowPlugin.ts` | A sun shadow map of moving casters only, and a plugin that lays it on lightmapped BSP surfaces (`attachCasterShadows`). |
+| `lighting/ReflectionVolumes.ts`, `loader/bsp/BspReflectionPlugin.ts` | Boxes whose surfaces reflect a cubemap of the static world, captured once per volume. |
+| `rendering/GroundLight.ts` | Soft light shapes and columns on a board of square cells (a tactics grid). |
+| `rendering/InteriorRooms.ts` | "Interior mapping": a window quad shows a room behind the glass that shifts with the view. |
+| `rendering/WindowViews.ts` | Surfaces that show a captured outside (a cubemap) with parallax, for cutaway interiors. |
+| `rendering/SkyBackdrop.ts` | A painted sky: a gradient with up to three pixel-art skyline rings. |
+
+### Full-screen passes and view helpers
+
+| Module | What it gives |
+| --- | --- |
+| `effects/DioramaPostProcess.ts` | One pass on the HDR scene colour: tilt-shift depth of field, mist, height haze, grade (with `GradeProfiles`), a spotlight box and a shade field, and the hand-held cone light from `lighting/PixelConeLight.ts`. It attaches to the camera and then calls `PostProcessingManager.rebuild()`, so SHAG's pipeline runs after it. |
+| `effects/GradeProfiles.ts` | Named colour-grade looks (matrix, lift/gamma/gain, tint, lookup table) that blend by zones or layers (`GradeMixer`). |
+| `effects/InkPostProcess.ts`, `effects/KuwaharaPostProcess.ts` | Ink outlines from depth (pixel or pencil style) and a Kuwahara filter. |
+| `rendering/PixelLayer.ts` | Chosen meshes drawn at a fraction of the screen resolution and composited back as big outlined pixels, by depth. |
+| `rendering/SeeThrough.ts`, `rendering/SeeThroughBlockers.ts` | A dithered cut round a target (the player) through whatever stands between it and the camera, with the cut geometry drawn back as ink lines; `SeeThroughBlockers` picks the buildings a line of sight passes through. |
 
 ## Command-line tools
 
