@@ -22,7 +22,14 @@ import { devLog } from "../core/DevLog";
 import { EventBus } from "../core/EventBus";
 import { CelOutlinePostProcess } from "./CelOutlinePostProcess";
 import { asColorVisionType, ColorCorrectionPostProcess } from "./ColorCorrectionPostProcess";
-import { setWashTones } from "./WashTonesPlugin";
+import { setWashTones, setWashTonesSettings } from "./WashTonesPlugin";
+import {
+  cvarOptions,
+  readPaintSettings,
+  readToneSettings,
+  WATERCOLOR_PAINT_CVARS,
+  WATERCOLOR_TONE_CVARS,
+} from "./WatercolorCvars";
 import { WatercolorPostProcess } from "./WatercolorPostProcess";
 
 export interface PostProcessingSettings {
@@ -591,7 +598,8 @@ export class PostProcessingManager {
 
   /**
    * The watercolour style: r_watercolor switches on the painting pass and the
-   * flat tones together; a few cvars tune it.
+   * flat tones together; an r_watercolor_* cvar tunes each of their settings
+   * (WatercolorCvars).
    */
   private initWatercolor(scene: Scene, camera: Camera | null): void {
     const pass = WatercolorPostProcess.getInstance();
@@ -601,18 +609,14 @@ export class PostProcessingManager {
     const applyEnabled = () => {
       pass.setEnabled(Cvar.getBool("r_watercolor"));
       applyTones();
-      // rebuild() re-applies settings, so bloom and vignette follow the switch
+      // The passes went on the camera behind the pipeline's back; rebuilding
+      // also re-applies settings, so bloom and vignette follow the switch
+      this.rebuild();
       ColorCorrectionPostProcess.getInstance().keepLast();
     };
-    const applySettings = () =>
-      pass.set({
-        strength: Cvar.getNumber("r_watercolor_strength"),
-        pigment: Cvar.getNumber("r_watercolor_pigment"),
-        pigmentColor: parseRgb(Cvar.getString("r_watercolor_pigment_color"), pass.settings.pigmentColor),
-        outline: Cvar.getNumber("r_watercolor_outline"),
-        grain: Cvar.getNumber("r_watercolor_grain"),
-        dabs: Cvar.getNumber("r_watercolor_dabs"),
-      });
+    const read = { number: (n: string) => Cvar.getNumber(n), string: (n: string) => Cvar.getString(n) };
+    const applyPaint = () => pass.set(readPaintSettings(read));
+    const applyToneSettings = () => setWashTonesSettings(scene, readToneSettings(read));
 
     Cvar.register("r_watercolor", 0, {
       type: "int",
@@ -628,49 +632,11 @@ export class PostProcessingManager {
       description: "Watercolour: flatten lighting into three painted tones (0/1)",
       onChange: applyTones,
     });
-    Cvar.register("r_watercolor_strength", 0.8, {
-      type: "float",
-      min: 0.1,
-      max: 2,
-      description: "Watercolour: how much pigment the paint carries",
-      onChange: applySettings,
-    });
-    Cvar.register("r_watercolor_pigment", 0, {
-      type: "float",
-      min: 0,
-      max: 1,
-      description: "Watercolour: 0 the scene's colours, 1 a single pigment (r_watercolor_pigment_color)",
-      onChange: applySettings,
-    });
-    Cvar.register("r_watercolor_pigment_color", "0.43 0.53 0.79", {
-      type: "string",
-      description: 'Watercolour: the single pigment on paper, "r g b" (0-1)',
-      onChange: applySettings,
-    });
-    Cvar.register("r_watercolor_outline", 0.3, {
-      type: "float",
-      min: 0,
-      max: 1,
-      description: "Watercolour: strength of the ink outline",
-      onChange: applySettings,
-    });
-    Cvar.register("r_watercolor_grain", 0.25, {
-      type: "float",
-      min: 0,
-      max: 1,
-      description: "Watercolour: pigment settling into the paper's grain",
-      onChange: applySettings,
-    });
-    Cvar.register("r_watercolor_dabs", 0, {
-      developer: true,
-      type: "float",
-      min: 0,
-      max: 1,
-      description: "Watercolour: brush dabs (experimental: they slide a little over moving objects)",
-      onChange: applySettings,
-    });
+    for (const c of WATERCOLOR_PAINT_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyPaint));
+    for (const c of WATERCOLOR_TONE_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyToneSettings));
 
-    applySettings();
+    applyPaint();
+    applyToneSettings();
     if (Cvar.getBool("r_watercolor")) applyEnabled();
   }
 
@@ -778,11 +744,4 @@ export class PostProcessingManager {
 
     devLog("[PostProcessingManager] Weapon outline cvars registered");
   }
-}
-
-/** Parse "r g b" (0-1); the fallback for anything else. */
-function parseRgb(value: string, fallback: [number, number, number]): [number, number, number] {
-  const parts = value.trim().split(/\s+/).map(Number);
-  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return fallback;
-  return [parts[0], parts[1], parts[2]].map((n) => Math.max(0, Math.min(1, n))) as [number, number, number];
 }

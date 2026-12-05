@@ -33,8 +33,9 @@
  *
  * Depth comes from the pass's own `DepthRenderer` (linear view depth), as
  * CelOutlinePostProcess does. Attaching post-processes behind
- * DefaultRenderingPipeline's back breaks its ordering, so this calls
- * `PostProcessingManager.rebuild()` after attaching and detaching.
+ * DefaultRenderingPipeline's back breaks its ordering, so whoever switches
+ * this pass calls `PostProcessingManager.rebuild()` afterwards
+ * (PostProcessingManager's r_watercolor does).
  *
  * Configured by the r_watercolor cvars (PostProcessingManager).
  */
@@ -49,7 +50,6 @@ import { PostProcess } from "@babylonjs/core/PostProcesses/postProcess";
 import { DepthRenderer } from "@babylonjs/core/Rendering/depthRenderer";
 import type { Scene } from "@babylonjs/core/scene";
 import { devLog } from "../core/DevLog";
-import { PostProcessingManager } from "./PostProcessingManager";
 import { createPaperTexture, PAPER_SIZE } from "./WatercolorPaper";
 
 // Register the scene component required by DepthRenderer's constructor.
@@ -418,13 +418,12 @@ export class WatercolorPostProcess {
     return this._enabled;
   }
 
-  /** Attach or detach the passes. */
+  /** Attach or detach the passes; the caller then rebuilds the pipeline on top. */
   setEnabled(enabled: boolean): void {
     if (this._enabled === enabled) return;
     this._enabled = enabled;
     if (enabled) this.create();
     else this.destroy();
-    PostProcessingManager.getInstance().rebuild();
   }
 
   /** Change settings; they apply on the next frame. */

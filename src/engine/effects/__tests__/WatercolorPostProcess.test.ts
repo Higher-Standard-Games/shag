@@ -6,8 +6,21 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getWashTones, setWashTones, WashTonesPlugin } from "../WashTonesPlugin";
-import { pigmentAbsorbance, ViewAngles, WatercolorPostProcess } from "../WatercolorPostProcess";
+import {
+  DEFAULT_WASH_TONES,
+  getWashTones,
+  setWashTones,
+  setWashTonesSettings,
+  WashTonesPlugin,
+} from "../WashTonesPlugin";
+import {
+  parseRgb,
+  readPaintSettings,
+  readToneSettings,
+  WATERCOLOR_PAINT_CVARS,
+  WATERCOLOR_TONE_CVARS,
+} from "../WatercolorCvars";
+import { DEFAULT_WATERCOLOR, pigmentAbsorbance, ViewAngles, WatercolorPostProcess } from "../WatercolorPostProcess";
 
 let engine: NullEngine;
 let scene: Scene;
@@ -90,6 +103,25 @@ describe("flat tones plugin", () => {
     expect(later.pluginManager?.getPlugin("WashTones")).toBeInstanceOf(WashTonesPlugin);
     setWashTones(scene, false);
     expect(getWashTones().enabled).toBe(false);
+    // Off, new materials no longer get it
+    expect(new StandardMaterial("off", scene).pluginManager?.getPlugin("WashTones")).toBeFalsy();
+  });
+
+  it("re-checks frozen materials, which skip their define check otherwise", () => {
+    const frozen = new StandardMaterial("frozen", scene);
+    frozen.freeze();
+    let forced = 0;
+    const markDirty = frozen.markDirty.bind(frozen);
+    frozen.markDirty = (force?: boolean) => {
+      if (force) forced++;
+      markDirty(force);
+    };
+    setWashTones(scene, true);
+    expect(forced).toBe(1);
+    setWashTonesSettings(scene, { uneven: 0.1 });
+    expect(forced).toBe(2);
+    expect(getWashTones().settings.uneven).toBe(0.1);
+    setWashTonesSettings(scene, { uneven: DEFAULT_WASH_TONES.uneven });
   });
 
   it("has GLSL and WGSL code at the same injection point", () => {
@@ -101,5 +133,26 @@ describe("flat tones plugin", () => {
       expect(code?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("washFbm");
     }
     expect(plugin.getCustomCode("vertex", ShaderLanguage.GLSL)).toBeNull();
+  });
+});
+
+describe("tuning cvars", () => {
+  it("cover every setting of the pass and the tones, with defaults that read back unchanged", () => {
+    const paintKeys = new Set(WATERCOLOR_PAINT_CVARS.map((c) => c.key));
+    expect([...paintKeys].sort()).toEqual(Object.keys(DEFAULT_WATERCOLOR).sort());
+    const toneKeys = new Set(WATERCOLOR_TONE_CVARS.map((c) => c.key));
+    expect([...toneKeys].sort()).toEqual(Object.keys(DEFAULT_WASH_TONES).sort());
+    const all = [...WATERCOLOR_PAINT_CVARS, ...WATERCOLOR_TONE_CVARS];
+    expect(all.every((c) => c.name.startsWith("r_watercolor_"))).toBe(true);
+    expect(new Set(all.map((c) => c.name)).size).toBe(all.length);
+    const defaults = new Map<string, number | string>(all.map((c) => [c.name, c.default]));
+    const read = { number: (n: string) => Number(defaults.get(n)), string: (n: string) => String(defaults.get(n)) };
+    expect(readPaintSettings(read)).toEqual(DEFAULT_WATERCOLOR);
+    expect(readToneSettings(read)).toEqual(DEFAULT_WASH_TONES);
+  });
+
+  it("falls back on a malformed colour", () => {
+    expect(parseRgb("1 0.5", [0.1, 0.2, 0.3])).toEqual([0.1, 0.2, 0.3]);
+    expect(parseRgb(" 2 0.5 -1 ", [0, 0, 0])).toEqual([1, 0.5, 0]);
   });
 });

@@ -106,13 +106,23 @@ colour bleeding across depth edges, granulation and a wobbling ink outline
 from depth. `WashTonesPlugin` flattens the lighting of Standard materials,
 the BSP world's lightmaps included, into three painted tones whose borders
 follow a world-space noise, so they stay on surfaces as the view turns.
-`r_watercolor_tones` 0 keeps the shading smooth. The other settings are
-`r_watercolor_strength` (how much pigment the paint carries, default 0.8),
-`r_watercolor_pigment` (0 keeps the scene's colours, 1 paints everything in
-the one pigment set by `r_watercolor_pigment_color`, `"r g b"`),
-`r_watercolor_outline` (0.3) and `r_watercolor_grain` (0.25).
-`r_watercolor_dabs` (developer, default 0) adds brush dabs; they sit on a
-screen-anchored grid and slide a little over moving objects. While the style
+`r_watercolor_tones` 0 keeps the shading smooth.
+
+Every setting of both parts has its own `r_watercolor_*` cvar, so a game can
+tune the style in its config (`src/engine/effects/WatercolorCvars.ts` lists
+them with their ranges):
+
+| Group | Variables |
+| --- | --- |
+| Paint | `strength`, `darkest`, `pigment` (0 the scene's colours, 1 one pigment), `pigment_color`, `paper_color`, `wobble`, `wobble_scale`, `distance_fade`, `sky_wash` |
+| Edges | `blur`, `edge_darken`, `gaps`, `bleed`, `wet_edge` |
+| Paper | `grain`, `relief`, `paper_zoom` |
+| Ink outline | `outline`, `outline_width`, `outline_wobble`, `outline_threshold`, `ink_color` |
+| Brush dabs | `dabs` (0 off), `dab_length`, `dab_width` |
+| Flat tones | `tone_deep`, `tone_shade`, `tone_lit`, `tone_cut_deep`, `tone_cut_lit`, `tone_full`, `tone_softness`, `tone_uneven`, `tone_blotch` |
+
+Colours are `"r g b"` strings (0-1). Brush dabs are experimental: they sit on
+a screen-anchored grid and slide a little over moving objects. While the style
 is on, bloom and vignette are off, so bare paper stays paper. These are
 ordinary cvars registered by `PostProcessingManager`, so `cvarlist
 r_watercolor` lists them. All apply at once.

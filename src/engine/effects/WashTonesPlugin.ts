@@ -16,14 +16,16 @@
  * as screen-space shading.
  *
  * Nothing is attached until `setWashTones(scene, true)`: it adds the plugin to
- * the scene's Standard materials and to every one created after. Turning it
- * off again only switches the plugin's define off.
+ * the scene's Standard materials and to every one created while the tones are
+ * on. Turning them off switches the plugin's define off. The plugin binds the
+ * same values every frame until the settings change, so frozen world
+ * materials keep it (WorldBundleReplay, BspSurfaceArrays list it).
  */
 
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
-import { RegisterMaterialPlugin } from "@babylonjs/core/Materials/materialPluginManager";
+import { RegisterMaterialPlugin, UnregisterMaterialPlugin } from "@babylonjs/core/Materials/materialPluginManager";
 import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
@@ -201,29 +203,49 @@ function pluginOf(material: Material): WashTonesPlugin | null {
 }
 
 /**
- * Turn the flat tones on or off for a scene. The first call that turns them on
- * gives the scene's Standard materials the plugin, and every Standard material
- * created afterwards gets it too.
+ * Recompile (a switch) or rebind (new settings) every material with the
+ * plugin. A frozen material, such as the BSP world's, skips both until it is
+ * marked dirty with force.
  */
-export function setWashTones(scene: Scene, enabled: boolean): void {
-  if (enabled && !registered) {
-    registered = true;
-    RegisterMaterialPlugin(PLUGIN_NAME, (material) =>
-      material instanceof StandardMaterial ? new WashTonesPlugin(material) : null,
-    );
-  }
-  const changed = state.enabled !== enabled;
-  state.enabled = enabled;
+function touch(scene: Scene, recompile: boolean): void {
   for (const material of scene.materials) {
-    if (!(material instanceof StandardMaterial)) continue;
-    const plugin = pluginOf(material) ?? (enabled ? new WashTonesPlugin(material) : null);
-    if (changed) plugin?.refresh();
+    const plugin = pluginOf(material);
+    if (!plugin) continue;
+    if (material.isFrozen) material.markDirty(true);
+    else if (recompile) plugin.refresh();
   }
 }
 
+/**
+ * Turn the flat tones on or off for a scene. Turning them on gives the
+ * scene's Standard materials the plugin, and every Standard material created
+ * while they are on gets it too. Turning them off switches the plugin's define
+ * off and stops adding it to new materials.
+ */
+export function setWashTones(scene: Scene, enabled: boolean): void {
+  if (enabled) {
+    if (!registered) {
+      registered = true;
+      RegisterMaterialPlugin(PLUGIN_NAME, (material) =>
+        material instanceof StandardMaterial ? new WashTonesPlugin(material) : null,
+      );
+    }
+    for (const material of scene.materials) {
+      if (material instanceof StandardMaterial && !pluginOf(material)) new WashTonesPlugin(material);
+    }
+  } else if (registered) {
+    registered = false;
+    UnregisterMaterialPlugin(PLUGIN_NAME);
+  }
+  if (state.enabled === enabled) return;
+  state.enabled = enabled;
+  touch(scene, true);
+}
+
 /** Change the tones; they apply on the next frame. */
-export function setWashTonesSettings(partial: Partial<WashTonesSettings>): void {
+export function setWashTonesSettings(scene: Scene, partial: Partial<WashTonesSettings>): void {
   state.settings = { ...state.settings, ...partial };
+  if (state.enabled) touch(scene, false);
 }
 
 export function getWashTones(): { enabled: boolean; settings: Readonly<WashTonesSettings> } {
