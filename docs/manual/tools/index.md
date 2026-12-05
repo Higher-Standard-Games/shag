@@ -9,6 +9,7 @@
 | [Network server](./network-server.md) | `npm --prefix src/games/fps run net:server` | Dedicated authoritative server |
 | [Network client](./network-client.md) | `npm run net:client` | Protocol/connectivity smoke client |
 | [Pixel generator](./pixelgen.md) | `npm run tools:pixelgen` | Palettes, characters, tiles, props and pixel sprite sheets baked from 3D models |
+| [Block map compiler](./blockmap.md) | `npm run tools:blockmap` | Box maps (JSON or `.map`) compiled to a lit, loadable BSP |
 | [Agent orchestration](./agent-orchestration.md) | `npm run dev:research:wizard` | Multi-agent research document workflow |
 
 Other focused scripts are listed in `package.json` and the [Headless mode guide](../guides/headless-mode.md).

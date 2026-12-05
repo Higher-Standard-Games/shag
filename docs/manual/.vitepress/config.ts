@@ -172,6 +172,7 @@ export default defineConfig({
             { text: 'Network Server', link: '/tools/network-server' },
             { text: 'Network Client', link: '/tools/network-client' },
             { text: 'Pixel Generator', link: '/tools/pixelgen' },
+            { text: 'Block Map Compiler', link: '/tools/blockmap' },
             { text: 'Agent Orchestration', link: '/tools/agent-orchestration' }
           ]
         },

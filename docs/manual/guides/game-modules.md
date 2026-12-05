@@ -19,6 +19,7 @@ Import them by path.
 | `src/engine/core/Color.ts` | `Rgb` byte triples: `hexRgb`, `clampByte`, `shadeRgb`, `mixRgb`. |
 | `src/engine/core/SafeStorage.ts` | `localStorage` that never throws (private windows, full quota, no `window`): `safeStorage()`, `readText`/`writeText`, `readJson`/`writeJson`, `removeKey`. Each takes an optional `KeyValueStore`, so tests pass a plain object. |
 | `src/engine/core/CvarTable.ts` | `registerFloatCvars(specs, onChange)`: registers a table of unsaved float cvars (name, default, help) in one call and calls `onChange` when any changes. Names already registered are left alone. |
+| `src/engine/core/CvarConfig.ts` | Config files in the console's `name value` format. `CvarConfig.defaults(text)` makes each line its cvar's default (only unsaved cvars, so a game's `default.cfg` never writes saved ones); `exec(text)` runs an autoexec, cvar lines setting values and other lines as console commands. Lines for cvars not registered yet wait for `applyPending()`. `parseCvarConfig` reads the format. |
 
 ## UI
 
@@ -159,5 +160,6 @@ and lightmap images; and `BspBakedLightingPlugin` exposes its `direction` and
 | Module | What it gives |
 | --- | --- |
 | `src/cli/core/Args.ts` | `cliOption(name)` and `cliOptionOr(name, fallback)` read `--name value` from the command line. |
+| `src/cli/blockmap/` | `blockmap`: box maps (JSON or `.map`) compiled to a lit BSP, with day and night bakes for `LightmapMixer`. See [Block map compiler](../tools/blockmap.md). |
 | `src/cli/pixel/` | `pixelgen`: palettes, characters, tiles, props and 3D models baked to pixel sprite sheets. See [Pixel generator](../tools/pixelgen.md). |
 | `src/cli/paint/Watercolor.ts` | Procedural watercolour textures: noise fields (`valueNoise`, `fbm`, `warp`, `voronoi`) and a `Painting` that lays washes with wet edges, granulation and blooms, for texture generators. |
