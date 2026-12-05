@@ -140,7 +140,8 @@ export default defineConfig({
                 { text: 'Command Reference', link: '/guides/command-reference' },
                 { text: 'Cvar System', link: '/guides/cvar-system' },
                 { text: 'Map Launching', link: '/guides/map-launching' },
-                { text: 'Service Registries', link: '/guides/service-registries' }
+                { text: 'Service Registries', link: '/guides/service-registries' },
+                { text: 'Game Modules', link: '/guides/game-modules' }
               ]
             },
             {
@@ -170,6 +171,7 @@ export default defineConfig({
             { text: 'Headless BSP', link: '/tools/headless-bsp' },
             { text: 'Network Server', link: '/tools/network-server' },
             { text: 'Network Client', link: '/tools/network-client' },
+            { text: 'Pixel Generator', link: '/tools/pixelgen' },
             { text: 'Agent Orchestration', link: '/tools/agent-orchestration' }
           ]
         },

@@ -31,6 +31,7 @@ In-depth explanations of SHAG Engine systems. These guides explain concepts and 
 | [Skybox System](./skybox-system.md) | Cubemap and textured sky loading |
 | [Map Launching](./map-launching.md) | `bsp load` vs `map` — the two paths, lobby dev-spawn, env vars |
 | [Service Registries](./service-registries.md) | `NetworkConnector` / `GameplayMapLauncher` — how games inject behaviour into engine code |
+| [Game Modules](./game-modules.md) | Optional modules games build on: seeded random, colours, safe storage, DOM helpers, render pieces, sprite materials, CLI helpers |
 
 ## Map Editing
 
