@@ -13,6 +13,8 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Each test file starts with an empty jsdom body and storage (see the file)
+    setupFiles: ["src/__tests__/setup/freshPage.ts"],
     testTimeout: 10000,
     fileParallelism: false,
     pool: "forks",
