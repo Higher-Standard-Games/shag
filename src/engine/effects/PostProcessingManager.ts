@@ -17,17 +17,21 @@ import type { Observer } from "@babylonjs/core/Misc/observable";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
 import type { Scene } from "@babylonjs/core/scene";
+import { background } from "../core/AsyncErrors";
 import { Cvar } from "../core/Cvar";
 import { devLog } from "../core/DevLog";
 import { EventBus } from "../core/EventBus";
 import { CelOutlinePostProcess } from "./CelOutlinePostProcess";
 import { asColorVisionType, ColorCorrectionPostProcess } from "./ColorCorrectionPostProcess";
-import { setWashTones, setWashTonesSettings } from "./WashTonesPlugin";
+import { PaintedLightmaps } from "./PaintedLightmaps";
+import { excludeFromWashTones, setWashTones, setWashTonesSettings } from "./WashTonesPlugin";
 import {
   cvarOptions,
   readPaintSettings,
+  readTextureSettings,
   readToneSettings,
   WATERCOLOR_PAINT_CVARS,
+  WATERCOLOR_TEXTURE_CVARS,
   WATERCOLOR_TONE_CVARS,
 } from "./WatercolorCvars";
 import { WatercolorPostProcess } from "./WatercolorPostProcess";
@@ -136,6 +140,8 @@ export class PostProcessingManager {
   private clockUnsub: (() => void) | null = null;
   private cameraObserver: Observer<Scene> | null = null;
   private frameObserver: Observer<Scene> | null = null;
+  private paintedLightmaps: PaintedLightmaps | null = null;
+  private watercolorUnsubs: (() => void)[] = [];
 
   private constructor() {}
 
@@ -542,6 +548,10 @@ export class PostProcessingManager {
     }
     CelOutlinePostProcess.getInstance().dispose();
     WatercolorPostProcess.getInstance().dispose();
+    for (const unsub of this.watercolorUnsubs) unsub();
+    this.watercolorUnsubs = [];
+    this.paintedLightmaps?.dispose();
+    this.paintedLightmaps = null;
     if (this.scene) setWashTones(this.scene, false);
     ColorCorrectionPostProcess.getInstance().dispose();
     if (this._cameraChangeUnsub) {
@@ -613,10 +623,49 @@ export class PostProcessingManager {
       // also re-applies settings, so bloom and vignette follow the switch
       this.rebuild();
       ColorCorrectionPostProcess.getInstance().keepLast();
+      applyMode();
     };
     const read = { number: (n: string) => Cvar.getNumber(n), string: (n: string) => Cvar.getString(n) };
     const applyPaint = () => pass.set(readPaintSettings(read));
-    const applyToneSettings = () => setWashTonesSettings(scene, readToneSettings(read));
+
+    // Texture mode: the world's lightmaps are painted once and swapped in
+    const lightmaps = new PaintedLightmaps(scene);
+    this.paintedLightmaps = lightmaps;
+    let paintTimer: ReturnType<typeof setTimeout> | null = null;
+    const textureMode = () => Cvar.getBool("r_watercolor") && Cvar.getInt("r_watercolor_mode") === 1;
+    const repaint = () => {
+      if (paintTimer) clearTimeout(paintTimer);
+      paintTimer = null;
+      if (!textureMode()) {
+        lightmaps.dispose();
+        excludeFromWashTones(scene, []);
+        return;
+      }
+      // Settle a burst of changes (a config, a slider) into one paint
+      paintTimer = setTimeout(() => {
+        paintTimer = null;
+        const tones = readToneSettings(read);
+        const { scale, paint } = readTextureSettings(read);
+        background(
+          lightmaps.paint({ ...tones, paint }, scale).then(() => excludeFromWashTones(scene, lightmaps.materials())),
+          "Watercolor lightmaps",
+        );
+      }, 150);
+    };
+    const applyMode = () => {
+      pass.textureSpace = textureMode();
+      repaint();
+    };
+    const applyToneSettings = () => {
+      setWashTonesSettings(scene, readToneSettings(read));
+      if (textureMode()) repaint();
+    };
+    this.watercolorUnsubs.push(
+      EventBus.on("map:loaded", () => {
+        if (textureMode()) repaint();
+      }),
+      EventBus.on("map:unloading", () => lightmaps.dispose()),
+    );
 
     Cvar.register("r_watercolor", 0, {
       type: "int",
@@ -634,6 +683,15 @@ export class PostProcessingManager {
     });
     for (const c of WATERCOLOR_PAINT_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyPaint));
     for (const c of WATERCOLOR_TONE_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, applyToneSettings));
+    Cvar.register("r_watercolor_mode", 0, {
+      type: "int",
+      min: 0,
+      max: 1,
+      description:
+        "Watercolour: 0 paints the screen every frame, 1 paints the world's lightmaps once (texture space, nothing slides with the camera)",
+      onChange: applyMode,
+    });
+    for (const c of WATERCOLOR_TEXTURE_CVARS) Cvar.register(c.name, c.default, cvarOptions(c, repaint));
 
     applyPaint();
     applyToneSettings();

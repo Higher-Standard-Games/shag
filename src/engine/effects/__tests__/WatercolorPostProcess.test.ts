@@ -16,8 +16,10 @@ import {
 import {
   parseRgb,
   readPaintSettings,
+  readTextureSettings,
   readToneSettings,
   WATERCOLOR_PAINT_CVARS,
+  WATERCOLOR_TEXTURE_CVARS,
   WATERCOLOR_TONE_CVARS,
 } from "../WatercolorCvars";
 import { DEFAULT_WATERCOLOR, pigmentAbsorbance, ViewAngles, WatercolorPostProcess } from "../WatercolorPostProcess";
@@ -142,13 +144,16 @@ describe("tuning cvars", () => {
     expect([...paintKeys].sort()).toEqual(Object.keys(DEFAULT_WATERCOLOR).sort());
     const toneKeys = new Set(WATERCOLOR_TONE_CVARS.map((c) => c.key));
     expect([...toneKeys].sort()).toEqual(Object.keys(DEFAULT_WASH_TONES).sort());
-    const all = [...WATERCOLOR_PAINT_CVARS, ...WATERCOLOR_TONE_CVARS];
+    const all = [...WATERCOLOR_PAINT_CVARS, ...WATERCOLOR_TONE_CVARS, ...WATERCOLOR_TEXTURE_CVARS];
     expect(all.every((c) => c.name.startsWith("r_watercolor_"))).toBe(true);
     expect(new Set(all.map((c) => c.name)).size).toBe(all.length);
     const defaults = new Map<string, number | string>(all.map((c) => [c.name, c.default]));
     const read = { number: (n: string) => Number(defaults.get(n)), string: (n: string) => String(defaults.get(n)) };
     expect(readPaintSettings(read)).toEqual(DEFAULT_WATERCOLOR);
     expect(readToneSettings(read)).toEqual(DEFAULT_WASH_TONES);
+    const texture = readTextureSettings(read);
+    expect(texture.scale).toBe(2);
+    expect(texture.paint.steps).toBe(28);
   });
 
   it("falls back on a malformed colour", () => {

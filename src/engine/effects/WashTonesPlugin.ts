@@ -57,6 +57,9 @@ export const DEFAULT_WASH_TONES: WashTonesSettings = {
 
 const PLUGIN_NAME = "WashTones";
 
+/** Materials that keep their light as it is: their lightmap is painted already (PaintedLightmaps). */
+let excluded = new WeakSet<Material>();
+
 /** Shared by every plugin instance: one switch and one set of tones for the scene. */
 const state = { enabled: false, settings: structuredClone(DEFAULT_WASH_TONES) };
 
@@ -161,7 +164,7 @@ export class WashTonesPlugin extends MaterialPluginBase {
   }
 
   override prepareDefines(defines: MaterialDefines): void {
-    defines.WASHTONES = state.enabled;
+    defines.WASHTONES = state.enabled && !excluded.has(this._material);
   }
 
   override getUniforms(shaderLanguage?: ShaderLanguage) {
@@ -250,4 +253,20 @@ export function setWashTonesSettings(scene: Scene, partial: Partial<WashTonesSet
 
 export function getWashTones(): { enabled: boolean; settings: Readonly<WashTonesSettings> } {
   return { enabled: state.enabled, settings: state.settings };
+}
+
+/**
+ * Leave these materials' light alone (their lightmaps are painted with the
+ * tones already), and every other material to the tones again.
+ */
+export function excludeFromWashTones(scene: Scene, materials: Iterable<Material>): void {
+  const before = excluded;
+  excluded = new WeakSet(materials);
+  for (const material of scene.materials) {
+    if (before.has(material) === excluded.has(material)) continue;
+    const plugin = pluginOf(material);
+    if (!plugin) continue;
+    if (material.isFrozen) material.markDirty(true);
+    else plugin.refresh();
+  }
 }

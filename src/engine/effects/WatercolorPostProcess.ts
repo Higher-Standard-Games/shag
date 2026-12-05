@@ -380,6 +380,12 @@ export class WatercolorPostProcess {
   }
 
   readonly settings: WatercolorSettings = structuredClone(DEFAULT_WATERCOLOR);
+  /**
+   * The world's paint is baked into its textures (PaintedLightmaps): leave out
+   * everything anchored to the screen (tremor, granulation, paper relief,
+   * dabs), so nothing slides over the world; edges and the outline stay.
+   */
+  textureSpace = false;
 
   private scene: Scene | null = null;
   private camera: Camera | null = null;
@@ -521,7 +527,8 @@ export class WatercolorPostProcess {
       const [ox, oy] = offset(density);
       effect.setFloat2("paperOffset", ox, oy);
       effect.setColor3("paperColor", new Color3(...s.paperColor));
-      effect.setFloat4("paint", s.wobble, Math.max(1, s.wobbleScale), s.strength, Math.max(0.05, s.darkest));
+      const screen = this.textureSpace ? 0 : 1;
+      effect.setFloat4("paint", s.wobble * screen, Math.max(1, s.wobbleScale), s.strength, Math.max(0.05, s.darkest));
       effect.setFloat3("wash", s.pigment, s.distanceFade, s.skyWash);
       const abs = pigmentAbsorbance(s.pigmentColor, s.paperColor);
       effect.setFloat3("pigmentAbs", abs[0], abs[1], abs[2]);
@@ -543,10 +550,11 @@ export class WatercolorPostProcess {
       effect.setFloat2("paperOffset", ox, oy);
       effect.setColor3("paperColor", new Color3(...s.paperColor));
       effect.setColor3("inkColor", new Color3(...s.inkColor));
-      effect.setFloat3("paper", PAPER_SIZE * Math.max(0.1, s.paperZoom), s.relief, s.grain);
+      const screen = this.textureSpace ? 0 : 1;
+      effect.setFloat3("paper", PAPER_SIZE * Math.max(0.1, s.paperZoom), s.relief * screen, s.grain * screen);
       effect.setFloat4("edges", s.edgeDarken, s.gaps, s.bleed, s.wetEdge);
       effect.setFloat4("outline", s.outline, s.outlineWidth, s.outlineWobble, Math.max(1e-3, s.outlineThreshold));
-      effect.setFloat3("dabs", s.dabs, Math.max(1, s.dabLength), Math.max(1, s.dabWidth));
+      effect.setFloat3("dabs", s.dabs * screen, Math.max(1, s.dabLength), Math.max(1, s.dabWidth));
       effect.setTextureFromPostProcessOutput("densitySampler", density);
       effect.setTexture("depthSampler", depth);
       effect.setTexture("paperSampler", paper);
