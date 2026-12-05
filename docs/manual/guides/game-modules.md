@@ -106,6 +106,33 @@ them beside those.
 | `camera/SideViewCamera.ts` | A side-view rig for cutaway interiors and side-scrolling arenas: looks along the depth axis, follows a point within the arena's bounds, wheel zoom and a peek. |
 | `loader/bsp/EntityKeys.ts` | Reading BSP entity keys: `parseVec3`, `entityOrigin` and `entityPosition` (in Babylon axes), and `worldspawnKeys`. |
 
+## Pixel UI pieces
+
+DOM and canvas pieces for a pixel-art interface. Colours and sizes are CSS
+variables or options with neutral grey defaults, so a game sets its own look
+without touching the code. Nothing shows until a game creates one.
+
+| Module | What it gives |
+| --- | --- |
+| `ui/PixelFont.ts` | A 5 by 7 capital pixel font for canvas or RGBA-buffer menus: `plotPixelText`, `pixelTextWidth`, `PIXEL_GLYPHS`. |
+| `ui/FogOfWar.ts` | A coarse grid of seen and unseen cells over a map sheet; revealing is permanent, and the grid saves and loads. |
+| `ui/Cutscene.ts` | A short full-screen cutscene: a small pixel canvas between letterbox bars, faded in and out, drawn by the caller each frame. |
+| `ui/ParallaxBackdrop.ts` | A title-screen backdrop from PNG layers that slide with the pointer, with searchlight beams and snow (`effects/PixelBeams`, `effects/PixelSnow`). |
+| `ui/CursorSet.ts` | Mouse cursors drawn in code from a palette at 1x and 2x; `install()` sets the `--ui-cursor-*` variables SHAG's UI already reads. |
+| `ui/GuideCard.ts` | Tutorial cards: a bobbing pixel hand pointing at a screen point, an element or off screen, joined by a dotted line to a card with a key cap or mouse button and a short line (`GuideLayer`). Styled by `--guide-*` variables. |
+| `ui/PixelSwitch.ts` | A pixel toggle switch with a word beside it, a `<button role="switch">`. Styled by `--switch-*` variables. |
+| `ui/SpeechBubbles.ts` | Pixel speech bubbles that follow points in the world, drawn at art resolution and scaled up; `DEFAULT_BUBBLE` is the neutral style a game overrides (colours, font, size). |
+
+## Generated sound and music
+
+Sound made in code with Web Audio, no recordings.
+
+| Module | What it gives |
+| --- | --- |
+| `audio/RetroSfx.ts` | Lo-fi one-shot sounds (power down, burst, click, whistle, crank siren, horn) on one shared `AudioContext`; silent without an audio device. |
+| `audio/RetroAmbience.ts` | A background soundscape through a lo-fi chain: wind, rain, hum, birds and spots by kind (generator, fire, water), each following the state the game sets. |
+| `audio/music/` | Generated music. `Composer` writes a song from a style (`swing`, `ballad`, `jazz`, `tango`, `waltz`, `drift`, `tension`) and a seed, always the same song for the same pair; `Renderer` plays a score through instruments, a room and a medium (`clean`, `record`, `tape`, `radio`); `MusicPlayer` renders songs in workers (`MusicWorker`) and crossfades them; `MusicDirector` picks playlists by mood and rules from where the player is; `Theory`, `Instruments`, `Dsp` and `Wav` are the parts under them. |
+
 ## Command-line tools
 
 | Module | What it gives |
