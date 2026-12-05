@@ -123,6 +123,8 @@ without touching the code. Nothing shows until a game creates one.
 | `ui/GuideCard.ts` | Tutorial cards: a bobbing pixel hand pointing at a screen point, an element or off screen, joined by a dotted line to a card with a key cap or mouse button and a short line (`GuideLayer`). Styled by `--guide-*` variables. |
 | `ui/PixelSwitch.ts` | A pixel toggle switch with a word beside it, a `<button role="switch">`. Styled by `--switch-*` variables. |
 | `ui/SpeechBubbles.ts` | Pixel speech bubbles that follow points in the world, drawn at art resolution and scaled up; `DEFAULT_BUBBLE` is the neutral style a game overrides (colours, font, size). |
+| `ui/MapOverlay.ts` | A full-screen map screen that does not pause the game: a pixel-crisp map sheet, `FogOfWar` over it, names, marker icons, mission rings and the player drawn on top, two zoom levels (Z, wheel, drag to pan), Esc or a button to close. Themes `"dark"` and `"paper"` (a printed sheet with a cartouche and compass). `colors` (`MapOverlayColors`) and `font` set the look; unset, neutral greys and the browser's monospace. |
+| `ui/Minimap.ts` | A round minimap of the same sheet and fog, centred on the player, turning with the camera or held north up (`northUp`), with markers and a pointer to the tracked goal. `colors` (`MinimapColors`) set the look; unset, neutral greys. |
 
 ## Generated sound and music
 
