@@ -88,6 +88,24 @@ owns the tuning (its cvars, values and when to turn things on).
 | `rendering/PixelLayer.ts` | Chosen meshes drawn at a fraction of the screen resolution and composited back as big outlined pixels, by depth. |
 | `rendering/SeeThrough.ts`, `rendering/SeeThroughBlockers.ts` | A dithered cut round a target (the player) through whatever stands between it and the camera, with the cut geometry drawn back as ink lines; `SeeThroughBlockers` picks the buildings a line of sight passes through. |
 
+## Tiled worlds, walking and cameras
+
+For games whose world is several BSP maps side by side, characters that
+walk to a clicked point, and cameras other than first person. None of these
+replace SHAG's `CameraSystem`, `CollisionManager` or movement; a game uses
+them beside those.
+
+| Module | What it gives |
+| --- | --- |
+| `physics/TiledCollision.ts` | Collision over several maps laid side by side: one `SweepCollisionBackend` per tile, moved by its offset; a trace or move is asked of the tile its start point stands in. `GroundCollision` is the trace and step-slide interface the walkers use. |
+| `movement/GroundPath.ts` | A* over ground cells probed against collision (`GroundProbe`), so a path only goes where a walk can. |
+| `movement/GroundWalker.ts` | A character that walks the ground with Q3 step-slide moves: to a clicked point by a `GroundPath`, or steered at a moving point; gravity off ledges, and hops up onto low ledges. `CollisionGroundProbe` gives the path search the same collision and box. |
+| `movement/SideWalk.ts` | Walking in a side view: floors as lanes, stairs walked for the character, lifts as cars between stops (`SideWalkMap`, `SideWalker`, `SideLift`). Plain numbers, no scene. |
+| `movement/ArcadeCar.ts` | An arcade car on the ground plane: throttle, brake, steering and handbrake in, speed and heading out. The game moves the body through its own collision. |
+| `camera/IsometricCamera.ts` | A locked isometric rig over an `ArcRotateCamera`: fixed pitch and distance, yaw at one of four corners, quarter turns with an eased spin or a hand swing that settles, a held peek, and a soft follow. `take` and `release` hand the camera over and back. |
+| `camera/SideViewCamera.ts` | A side-view rig for cutaway interiors and side-scrolling arenas: looks along the depth axis, follows a point within the arena's bounds, wheel zoom and a peek. |
+| `loader/bsp/EntityKeys.ts` | Reading BSP entity keys: `parseVec3`, `entityOrigin` and `entityPosition` (in Babylon axes), and `worldspawnKeys`. |
+
 ## Command-line tools
 
 | Module | What it gives |
