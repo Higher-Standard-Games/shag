@@ -6,6 +6,7 @@ All notable changes to this project are documented in version-specific files.
 
 | Version | Date | Summary |
 |---------|------|---------|
+| [v1.0.7](./v1.0.7.md) | unreleased | Living changelog for the 1.0.7 release |
 | [v1.0.6](./v1.0.6.md) | unreleased | Living changelog for the 1.0.6 release |
 | [v1.0.5](./v1.0.5.md) | Nov 22, 2026 | Dependency security update: `npm audit` from 61 findings to 21, none in what players or servers run; Electron 45; vite-node runs scripts outside the tree again |
 | [v1.0.4](./v1.0.4.md) | Nov 22, 2026 | Dropped weapons fall as rigid bodies thrown on the server, the same for every player and demo, and hold still in a paused demo or highlight reel; map weapons land the same way; demo format v9 |
