@@ -4,6 +4,7 @@ import type { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cvar } from "../../core/Cvar";
 import { inTouchPlay, setTouchPlay } from "../../input/PlayCapture";
+import { MovementVars } from "../../movement/MovementVars";
 import { CameraInputHandler } from "../CameraInputHandler";
 
 describe("CameraInputHandler capture handoff", () => {
@@ -99,5 +100,35 @@ describe("CameraInputHandler on a touch screen", () => {
     expect(seen[0][0]).toBeCloseTo(0.05);
     expect(seen[0][2]).toBeCloseTo(0.05);
     expect(applied[2][1]).toBeCloseTo(0.15);
+  });
+
+  it("inverts vertical look with m_invert 1 and leaves it alone at the default 0", () => {
+    MovementVars.getInstance();
+    expect(Cvar.getNumber("m_invert")).toBe(0);
+    const handler = new CameraInputHandler();
+    const canvas = document.createElement("canvas");
+    const applied: [number, number][] = [];
+    handler.setup(
+      canvas,
+      { rotation: { x: 0, y: 0 } } as FreeCamera,
+      {},
+      "FPSController",
+      {},
+      { rotationApplier: (x, y) => applied.push([x, y]) },
+    );
+
+    handler.applyLookDelta(10, 4, 0.01);
+    expect(applied[0][0]).toBe(4 * 0.01);
+    expect(applied[0][1]).toBe(10 * 0.01);
+
+    Cvar.set("m_invert", 1);
+    try {
+      handler.applyLookDelta(0, 4, 0.01);
+      expect(applied[1][0]).toBeCloseTo(0);
+      expect(applied[1][1]).toBe(10 * 0.01);
+    } finally {
+      Cvar.set("m_invert", 0);
+      handler.teardown();
+    }
   });
 });

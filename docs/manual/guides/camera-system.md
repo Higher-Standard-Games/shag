@@ -139,7 +139,11 @@ through pointer lock.
 
 `CameraInputHandler.applyLookDelta(dx, dy, sensitivity)` turns the view through
 the controller's look modifier (ADS), invert and the pitch clamp. Mouse look
-calls it with `m_sensitivity`; touch look will call it with its own.
+calls it with `m_sensitivity`; touch look calls it with its own. `m_invert 1`
+inverts its vertical look (moving the mouse forward, or dragging up, looks
+down); the default 0 leaves look as it was. Controller look does not pass
+through it: a game inverts the stick with its own setting (Washoi:
+`in_pad_invert`).
 
 If the browser denies mouse capture, a dismissible notice explains how to retry.
 Fullscreen failures also show feedback, through Settings or Alt+Enter; the

@@ -388,6 +388,16 @@ const DEFAULT_VARS: Record<string, Omit<MovementVar, "name">> = {
     category: "camera",
     developerOnly: false,
   },
+  m_invert: {
+    value: 0,
+    defaultValue: 0,
+    min: 0,
+    max: 1,
+    description: "Invert vertical mouse look (1 = moving the mouse forward looks down)",
+    category: "camera",
+    developerOnly: false,
+    type: "int",
+  },
   cl_smoothstairs: {
     value: 1,
     defaultValue: 1,

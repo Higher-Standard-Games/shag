@@ -65,7 +65,7 @@ touch:
 
 - `CameraInputHandler` (`src/engine/camera/CameraInputHandler.ts`): mouse look
   runs only while locked (`if (!this._isPointerLocked ...) return`). The look
-  maths, which applies `m_sensitivity`, `m_invertY`, the ADS modifier and the
+  maths, which applies `m_sensitivity`, `m_invert`, the ADS modifier and the
   pitch clamp, sits inside the `mousemove` handler.
 - `FPSController.syncKeysFromInput()`: fire and aim are
   `this.inputHandler.isPointerLocked && input.isActive(FPS.FIRE / FPS.AIM)`.
@@ -357,7 +357,7 @@ Following the project's rule of a better default over an optional toggle:
 | Look sensitivity | Tuned on a device | Separate from `m_sensitivity`: thumb pixels and mouse counts are different units, and a touch laptop player needs both |
 | Look acceleration | On, moderate | The curve's strength; 0 is linear |
 | Edge spin | On | Spin speed follows the existing sensitivity; no extra row unless testing asks for one |
-| Invert look | Reuses `m_invertY` | One meaning for "invert" on every device |
+| Invert look | Reuses `m_invert` | One meaning for "invert" on every device |
 | Gyro aim | Off, with an **Enable** button | iOS needs `DeviceMotionEvent.requestPermission()` from a tap, so it cannot be on by default there. Android Chrome gives motion data on HTTPS without a prompt |
 | Layout | "Edit layout" opens the editor | Drag, resize and set the opacity of each button; reset to default |
 | Haptics | On where `navigator.vibrate` exists | Hidden on iOS |
