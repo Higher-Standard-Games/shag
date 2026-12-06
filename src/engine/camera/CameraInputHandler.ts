@@ -250,7 +250,8 @@ export class CameraInputHandler {
 
   /**
    * Turn the view by `dx`, `dy` (pointer units) at `sensitivity` radians per
-   * unit, through the controller's modifier (ADS), invert, and the pitch clamp.
+   * unit, through the controller's modifier (ADS), invert (`m_invert`), and the
+   * pitch clamp.
    * Mouse look calls it; touch look calls it with its own sensitivity, and
    * `shape` (touch aim assist) gets the final turn in radians, with the view's
    * yaw and pitch before it, and returns the turn to apply.
@@ -258,7 +259,7 @@ export class CameraInputHandler {
   applyLookDelta(dx: number, dy: number, sensitivity: number, shape?: LookShape): void {
     if (!this.camera || this._lookFrozen) return; // post-game screen: aim is locked
     if (this.mouseLookModifier) sensitivity = this.mouseLookModifier(sensitivity);
-    const invertY = this.config.invertY || Cvar.getBool("m_invertY") ? -1 : 1;
+    const invertY = this.config.invertY || Cvar.getBool("m_invert") ? -1 : 1;
 
     const yaw = dx * sensitivity;
     const pitch = dy * sensitivity * invertY;

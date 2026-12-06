@@ -494,7 +494,7 @@ Cvars are registered by the systems that own them:
 |------|-------|---------|
 | `RenderVars.ts` | `r_*` (bloom, fog, etc.) | Rendering settings |
 | `AudioManager.ts` | `s_volume`, `s_musicenabled`, etc. | Audio settings |
-| `EngineCommands.ts` | `m_sensitivity`, `m_invertY` | Mouse settings |
+| `EngineCommands.ts` | `m_sensitivity`, `m_invert` | Mouse settings |
 | `GameCommands.ts` | Game-specific cvars | Game settings |
 
 **This is the correct pattern** - cvars belong to their systems, not centralized.
