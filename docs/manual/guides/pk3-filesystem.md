@@ -342,6 +342,33 @@ one download.
 Only pk3 packages are mirrored. Loose files under `data/` (levelshots, KTX2
 sidecars, demos) still come from the game's server.
 
+## Zstandard packages
+
+A pk3's files can be packed with Zstandard (zip method 93) instead of deflate.
+Large maps come out about a quarter smaller and unpack about twice as fast.
+To make one for a release:
+
+```bash
+npm run tools:pk3-zstd -- public/data/map_example.pk3 release/map_example.pk3
+```
+
+The tool packs every file, reads the result back and compares it with the
+source. It needs Node 22.15 or later. Regenerate the index afterwards, because
+it holds each package's checksum. Keep the original pk3 as the source: other zip
+tools, SHAG's packagers and the SHAGGED editor's asset lookup read stored and
+deflated files only.
+
+`openPackageZip` (`PackageZip.ts`) opens packages for the loader, the index and
+the index builder. A package without Zstandard files goes straight to JSZip, as
+it always did. For the others:
+
+- **Browser:** the decoder is the `zstddec.wasm` that comes with Babylon's KTX2
+  loader, downloaded (29 KB) when the first such file is read. Files of 1 MB or
+  more unpack in a worker, so a map streaming in does not hold up a frame.
+- **Node:** `node:zlib` unpacks them, also when a server reads one BSP straight
+  out of a package (`ZipEntry.ts`). On Node before 22.15 there is no
+  Zstandard, and reading such a file fails.
+
 ## Loading file contents
 
 ```ts
@@ -518,6 +545,10 @@ followed POV. Padpork media is deliberately excluded from the recipe.
 - `src/engine/loader/pk3/PK3Loader.ts`
 - `src/engine/loader/pk3/Pk3Mirror.ts`
 - `src/engine/loader/pk3/NodePk3.ts`
+- `src/engine/loader/pk3/PackageZip.ts`
+- `src/engine/loader/pk3/ZstdDecoder.ts`
+- `src/engine/loader/pk3/ZipEntry.ts`
+- `src/cli/pk3-zstd.ts`
 - `scripts/generate-pk3-index.mjs`
 - `src/cli/generate-pk3-index.ts`
 - `src/cli/pk3-index-build.ts`

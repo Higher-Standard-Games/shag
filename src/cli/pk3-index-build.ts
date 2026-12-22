@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import JSZip from "jszip";
+import { openPackageZip } from "../engine/loader/pk3/PackageZip";
 import { PK3Index } from "../engine/loader/pk3/PK3Index";
 import { pk3IndexHash } from "../engine/loader/pk3/PK3PublishedIndex";
 import { levelshotPreview } from "./levelshot-previews";
@@ -34,7 +34,7 @@ export async function generatePk3Index(directory: string) {
       if (!(await index.indexPK3ArrayBuffer(filename, bytes, filename)))
         throw new Error(`Cannot index package: ${filename}`);
       if (/^map_/i.test(filename)) {
-        const zip = await JSZip.loadAsync(Uint8Array.from(buffer));
+        const zip = await openPackageZip(bytes);
         for (const entry of Object.values(zip.files)) {
           const match = /^levelshots\/([a-z0-9][a-z0-9_-]*)\.png$/i.exec(entry.name);
           if (match && !entry.dir)

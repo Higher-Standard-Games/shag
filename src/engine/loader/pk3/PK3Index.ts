@@ -8,10 +8,10 @@ import { fetchAsset, readAssetBuffer, readAssetJson, readAssetText } from "./Ass
  * deployments and explicit rebuilds. Optional localStorage caches the lookups.
  */
 
-import JSZip from "jszip";
 import { shaderSourceBlocks } from "../shader/ShaderSourceBlocks";
 import { PACKAGED_TEXTURE_EXTENSION, stripTextureExtension } from "../texture/TextureExtensions";
 import { PackageStore } from "./PackageStore";
+import { openPackageZip } from "./PackageZip";
 import type { PK3PackageScope } from "./PK3PackageScope";
 import {
   hasPublishedIndex,
@@ -267,7 +267,7 @@ export class PK3Index {
       }
 
       const arrayBuffer = await readAssetBuffer(response);
-      const zip = await JSZip.loadAsync(arrayBuffer);
+      const zip = await openPackageZip(arrayBuffer);
 
       const files: string[] = [];
       const shaderFiles: string[] = [];
@@ -373,7 +373,7 @@ export class PK3Index {
     sourcePath?: string,
   ): Promise<PK3IndexEntry | null> {
     try {
-      const zip = await JSZip.loadAsync(arrayBuffer);
+      const zip = await openPackageZip(arrayBuffer);
 
       const files: string[] = [];
       const shaderFiles: string[] = [];

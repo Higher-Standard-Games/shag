@@ -20,9 +20,15 @@ const LOCAL_HEADER = 0x04034b50;
 const END_SEARCH = 22 + 0xffff;
 const STORED = 0;
 const DEFLATED = 8;
+const ZSTANDARD = 93;
 
 /** zlib's CRC-32 (Node 22 and up; the project's type definitions predate it), or undefined without it. */
 const crc32 = (zlib as unknown as { crc32?: (data: Uint8Array) => number }).crc32;
+
+/** Zstandard, from Node 22.15 on (as above), or undefined without it. */
+const zstdDecompress = (
+  zlib as unknown as { zstdDecompressSync?: (data: Uint8Array, options: { maxOutputLength: number }) => Buffer }
+).zstdDecompressSync;
 
 /** How a pk3 names a file: lower case, forward slashes, as PK3Loader indexes it. */
 function normalize(name: string): string {
@@ -94,6 +100,8 @@ export function readZipEntry(file: string, entry: string): ArrayBuffer | null {
           maxOutputLength: uncompressed || 1,
         });
         bytes = new Uint8Array(inflated.buffer, inflated.byteOffset, inflated.byteLength);
+      } else if (method === ZSTANDARD && zstdDecompress) {
+        bytes = zstdDecompress(data, { maxOutputLength: uncompressed || 1 }) as unknown as Uint8Array;
       } else return null;
       if (!crc32 || bytes.length !== uncompressed || crc32(bytes) !== crc) return null;
       // The bytes as an ArrayBuffer of their own: inflate's chunk (a byte
