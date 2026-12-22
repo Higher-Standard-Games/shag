@@ -1,7 +1,8 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { devLog } from "../../core/DevLog";
 import { hostedDataBase } from "../../core/PublicUrls";
 import { PackageStore } from "./PackageStore";
+import { openPackageZip } from "./PackageZip";
 import type { PK3PackageScope } from "./PK3PackageScope";
 
 class PackageLoadSupersededError extends Error {}
@@ -235,7 +236,7 @@ export class PK3Loader {
     const generation = this.generation;
     const revision = (this.revisions.get(filename) ?? 0) + 1;
     this.revisions.set(filename, revision);
-    const zip = await JSZip.loadAsync(arrayBuffer);
+    const zip = await openPackageZip(arrayBuffer);
     if (generation !== this.generation || revision !== this.revisions.get(filename)) {
       throw new PackageLoadSupersededError(`Package load superseded or unloaded: ${filename}`);
     }

@@ -51,6 +51,7 @@
     "tools:optimize": "gltf-transform optimize --texture-compress webp --compress meshopt",
     "tools:manifest": "node scripts/generate-pk3-manifest.js",
     "tools:pk3-index": "node scripts/generate-pk3-index.mjs",
+    "tools:pk3-zstd": "npx vite-node src/cli/pk3-zstd.ts --",
     "tools:map-media": "node scripts/package-map-media.mjs",
     "tools:rename-maps": "node scripts/rename-map-packages.mjs",
     "tools:effects": "node scripts/package-effects.mjs",

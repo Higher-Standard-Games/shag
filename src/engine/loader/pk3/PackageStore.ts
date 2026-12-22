@@ -1,8 +1,9 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { background } from "../../core/AsyncErrors";
 import { devLog } from "../../core/DevLog";
 import { readAssetBuffer } from "./AssetRequest";
 import { PackageDownload } from "./PackageDownload";
+import { openPackageZip } from "./PackageZip";
 import { fetchPk3, pk3MirrorBase } from "./Pk3Mirror";
 
 export type PackagePriority = "background" | "foreground";
@@ -219,7 +220,7 @@ export class PackageStore {
       const actual = [...new Uint8Array(digest)].map((n) => n.toString(16).padStart(2, "0")).join("");
       if (actual !== hash) throw new Error("Package content does not match published SHA-256");
     }
-    return JSZip.loadAsync(bytes);
+    return openPackageZip(bytes);
   }
 
   private remember(job: Job, zip: JSZip, bytes: ArrayBuffer, persisted = false): void {
