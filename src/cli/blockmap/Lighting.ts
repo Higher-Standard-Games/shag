@@ -624,14 +624,17 @@ export class LightBaker {
     return sum && total > 1e-3 ? sum.map((x) => x / total) : null;
   }
 
-  /** Whether a point is inside or on one of the light-blocking boxes (a cut slope counts as its whole box). */
+  /** Whether a point is inside or on one of the light-blocking boxes (under the top of a sloped one). */
   private solidAt(p: Vec3): boolean {
     const [cx, cy] = this.cellOf(p[0], p[1]);
     // Less than the half unit `shade` starts off its surface, so a surface never counts as inside itself
     const skin = 0.25;
     return this.cells[cy * this.columns + cx].some((index) => {
       const { mins, maxs } = this.occluders[index];
-      return p.every((value, axis) => value > mins[axis] - skin && value < maxs[axis] + skin);
+      return (
+        p.every((value, axis) => value > mins[axis] - skin && value < maxs[axis] + skin) &&
+        this.cuts[index].every((cut) => dot(cut.normal, p) < cut.dist + skin)
+      );
     });
   }
 

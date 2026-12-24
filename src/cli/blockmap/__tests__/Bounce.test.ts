@@ -92,6 +92,18 @@ describe("macro occlusion, smoothing and sun wrap", () => {
     expect(shade(new LightBaker(wall, smooth))).toBeCloseTo(1, 6);
   });
 
+  it("blends on the low end of a slope as on flat ground (smooth)", () => {
+    // Beside a wall, on a floor that rises 4 units over 512: under the slope is solid, the air over its low end is not
+    const wall = box([0, 512, 0], [512, 528, 512]);
+    const smooth: MapLighting = { ...sky, macroOcclusion: { radius: 384, strength: 0.5, cell: 64, smooth: true } };
+    const flat = new LightBaker([box([0, 0, -16], [512, 512, 0]), wall], smooth);
+    const sloped = new LightBaker([{ ...box([0, 0, -16], [512, 512, 4]), slope: [0, 4, 0, 4] }, wall], smooth);
+    const length = Math.hypot(4, 512);
+    const up: [number, number, number] = [-4 / length, 0, 512 / length];
+    for (let y = 300; y < 500; y += 12)
+      expect(sloped.shade([100, y, 100 / 128], up)[0]).toBeCloseTo(flat.shade([100, y, 0], [0, 0, 1])[0], 1);
+  });
+
   it("averages the sun over sub-samples, so a shadow edge gets an in-between value", () => {
     const sunny: MapLighting = { ...lighting, sunDirection: [0, 0, -1] };
     // A roof edge at x = 0 over the floor
