@@ -105,6 +105,11 @@ export interface MapOverlayOptions {
   cartouche?: string[];
   /** Colours, each defaulting to the theme's (see `MapOverlayColors`). */
   colors?: Partial<MapOverlayColors>;
+  /**
+   * Keep a mission's text on the screen: one that would run past the right edge
+   * goes to the left of its ring (default false: always to the right of it).
+   */
+  fitMissionText?: boolean;
 }
 
 /**
@@ -234,6 +239,17 @@ const DEFAULT_FONT = "ui-monospace, monospace";
 function rgb(value: string): [number, number, number] {
   const [r, g, b] = value.split(",").map((n) => Number(n.trim()));
   return [r || 0, g || 0, b || 0];
+}
+
+/**
+ * Where a text of `width` starts beside a point at `x`: at `right` of it
+ * where that fits, else as far to its left, else against the right edge (never past
+ * the left one). A point off the screen keeps its text to the right.
+ */
+function fitBeside(x: number, right: number, width: number, screen: number, margin: number): number {
+  if (x < 0 || x > screen || right + width <= screen - margin) return right;
+  const left = x - (right - x) - width;
+  return left >= margin ? left : Math.max(margin, screen - margin - width);
 }
 
 export class MapOverlay {
@@ -919,7 +935,8 @@ export class MapOverlay {
     ctx.font = `600 ${size}px ${font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const tx = x + r * 1.3 + 4 * u;
+    let tx = x + r * 1.3 + 4 * u;
+    if (this.options.fitMissionText) tx = fitBeside(x, tx, ctx.measureText(m.text).width, this.canvas.width, 4 * u);
     ctx.lineWidth = Math.max(3, Math.round(4 * dpr));
     ctx.lineJoin = "round";
     ctx.strokeStyle = this.c.halo;
