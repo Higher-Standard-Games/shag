@@ -503,6 +503,11 @@ function textureAxes(normal: Vec3, textureScale: number): { sAxis: Vec3; tAxis: 
   return { sAxis: [-k * normal[1], 0, 0], tAxis: [0, 0, -k] };
 }
 
+/** The t offset that takes a raised box's wall textures up with it (`Box.textureLift`); nothing for tops and flat boxes. */
+function liftOffset(box: Box, normal: Vec3, textureScale: number): { tOffset?: number } {
+  return box.textureLift && normal[2] === 0 ? { tOffset: box.textureLift / textureScale } : {};
+}
+
 /** The normal of a decal's face. */
 const DECAL_NORMALS: Record<DecalFace, Vec3> = {
   "+x": [1, 0, 0],
@@ -828,6 +833,7 @@ export function compileBlockMap(input: BlockMap): CompiledBsp {
           v: piece.v,
           normal: piece.normal,
           ...textureAxes(SIDE_NORMALS[t], map.textureScale),
+          ...liftOffset(box, SIDE_NORMALS[t], map.textureScale),
           sky: false,
           ...(piece.poly ? { poly: piece.poly } : {}),
           ...(piece.sampleOffset ? { sampleOffset: piece.sampleOffset } : {}),
@@ -862,6 +868,7 @@ export function compileBlockMap(input: BlockMap): CompiledBsp {
         v: side.v,
         normal: side.normal,
         ...textureAxes(side.normal, map.textureScale),
+        ...liftOffset(box, side.normal, map.textureScale),
         sky: box === skyBox,
         ...(side.poly ? { poly: side.poly } : {}),
       });

@@ -27,9 +27,9 @@ brushes are boxes (`MapReader.ts`, for maps drawn in NetRadiant or SHAGGED).
 | Field | Meaning |
 | --- | --- |
 | `name`, `title` | The map name (`maps/<name>.bsp`) and its worldspawn message. |
-| `boxes` | `Box` entries: `mins`, `maxs`, `textures` (`top`, `side`, `bottom`). Options: `liquid`, `solid`, `clip`, `decal`, `shadowOnly`, `slope` (four corner heights), `half` (a triangle), `wire`. |
+| `boxes` | `Box` entries: `mins`, `maxs`, `textures` (`top`, `side`, `bottom`). Options: `liquid`, `solid`, `clip`, `decal`, `shadowOnly`, `textureLift` (how far the box was raised after it was laid out: its wall textures move up with it), `slope` (four corner heights), `half` (a triangle), `wire`. |
 | `shapes` | Stairs and arches, expanded into boxes (`Shapes.ts`). |
-| `lighting` | Sun direction and colour, sky and ground ambient, point lights; optional ambient occlusion, bounce light, smoothing and a `dayCycle` (see below). |
+| `lighting` | Sun direction and colour, sky and ground ambient, point lights; optional ambient occlusion, bounce light, smoothing and a `dayCycle` (see below). `smooth: true` on `bounce` or `macroOcclusion` blends their samples over a surface instead of one value per `cell` cube, so the cubes do not show as patches in shade. |
 | `entities` | Entity key/value records, written as they are. |
 | `luxelSize`, `gridSize`, `textureScale` | Lightmap texel size, light grid spacing and texture scale, in world units. |
 | `sky`, `worldspawn`, `albedo` | Sky shader, extra worldspawn keys, per-texture colours for bounce light. |

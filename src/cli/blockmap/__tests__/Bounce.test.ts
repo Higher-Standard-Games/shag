@@ -35,6 +35,26 @@ describe("bounce light", () => {
     expect(lit[0]).toBeGreaterThan(lit[2] * 2);
   });
 
+  it("blends the bounce over a surface when `smooth` is on: no step from one cell to the next", () => {
+    const albedo = { wall: [0.6, 0.3, 0.2] as [number, number, number] };
+    const step = (smooth: boolean) => {
+      const bounce = { strength: 1, radius: 512, cell: 32, rays: 16, smooth };
+      const baker = new LightBaker(boxes, { ...lighting, bounce }, albedo);
+      const row = Array.from({ length: 40 }, (_, k) => baker.shade([80 + k * 4, 100, 0], [0, 0, 1])[0]);
+      return Math.max(...row.slice(1).map((value, k) => Math.abs(value - row[k])));
+    };
+    expect(step(true)).toBeGreaterThan(0);
+    expect(step(true)).toBeLessThan(step(false) / 3);
+  });
+
+  it("leaves out blend corners inside a wall", () => {
+    const albedo = { wall: [0.6, 0.6, 0.6] as [number, number, number] };
+    const bounce = { strength: 1, radius: 512, cell: 48, rays: 16, smooth: true };
+    const baker = new LightBaker(boxes, { ...lighting, bounce }, albedo);
+    // At the foot of the wall the nearest corner to the west is inside it: the light stays the floor's
+    expect(baker.shade([2, 100, 0], [0, 0, 1])[0]).toBeGreaterThan(0.01);
+  });
+
   it("finds the nearest box a ray enters", () => {
     const baker = new LightBaker(boxes, lighting);
     const hit = baker.firstHit([96, 128, 1], [-1, 0, 0], 1000)!;

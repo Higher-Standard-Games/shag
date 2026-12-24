@@ -12,6 +12,8 @@ const EPSILON = 1e-3;
 const DEFAULT_ALBEDO: Rgb = [0.4, 0.4, 0.4];
 /** Rays per surface point for baked ambient occlusion. */
 const OCCLUSION_RAYS = 8;
+/** Side of the cubes that share a value on faces too small for the blended samples (`smooth`), in units. */
+const SMALL_CELL = 24;
 
 function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -70,7 +72,10 @@ function rayEntersBox(
 ): { t: number; normal: Vec3 } | null {
   let near = -Infinity;
   let far = maxDistance;
-  let normal: Vec3 = [0, 0, 1];
+  // The side it comes in by; made into a normal only for a box that is hit
+  let entered = 2;
+  let side = 1;
+  let cutNormal: Vec3 | null = null;
   for (let axis = 0; axis < 3; axis++) {
     const d = direction[axis];
     const o = origin[axis];
@@ -80,15 +85,12 @@ function rayEntersBox(
     }
     let t0 = (box.mins[axis] - o) / d;
     let t1 = (box.maxs[axis] - o) / d;
-    let side = -1;
-    if (t0 > t1) {
-      [t0, t1] = [t1, t0];
-      side = 1;
-    }
+    const facing = t0 > t1 ? 1 : -1;
+    if (t0 > t1) [t0, t1] = [t1, t0];
     if (t0 > near) {
       near = t0;
-      normal = [0, 0, 0];
-      normal[axis] = side;
+      entered = axis;
+      side = facing;
     }
     far = Math.min(far, t1);
     if (near > far) return null;
@@ -104,11 +106,14 @@ function rayEntersBox(
     if (d > 0) far = Math.min(far, t);
     else if (t > near) {
       near = t;
-      normal = cut.normal;
+      cutNormal = cut.normal;
     }
     if (near > far) return null;
   }
   if (near <= EPSILON) return null;
+  if (cutNormal) return { t: near, normal: cutNormal };
+  const normal: Vec3 = [0, 0, 0];
+  normal[entered] = side;
   return { t: near, normal };
 }
 
@@ -160,6 +165,9 @@ export class LightBaker {
   private bounceKey = "";
   /** Openness per cell; it depends on the boxes only, so it is kept for every bake. */
   private readonly opennessCache = new Map<string, number>();
+  /** The corners `blended` has worked out (null: inside a solid). */
+  private readonly opennessCorners = new Map<string, number[] | null>();
+  private readonly bounceCorners = new Map<string, number[] | null>();
 
   constructor(
     boxes: Box[],
@@ -467,10 +475,18 @@ export class LightBaker {
     const settings = this.lighting.macroOcclusion;
     if (!settings || settings.strength <= 0) return 1;
     const size = settings.cell ?? 32;
-    const key = `${Math.floor(start[0] / size)},${Math.floor(start[1] / size)},${Math.floor(start[2] / size)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;
+    const rays = settings.rays ?? 16;
+    if (settings.smooth) {
+      const value = this.blended(this.opennessCorners, start, normal, size, (at) => [
+        this.occlusion(at, normal, settings, rays),
+      ]);
+      if (value) return value[0];
+    }
+    const cube = settings.smooth ? Math.min(size, SMALL_CELL) : size;
+    const key = `${Math.floor(start[0] / cube)},${Math.floor(start[1] / cube)},${Math.floor(start[2] / cube)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;
     const cached = this.opennessCache.get(key);
     if (cached !== undefined) return cached;
-    const value = this.occlusion(start, normal, settings, settings.rays ?? 16);
+    const value = this.occlusion(start, normal, settings, rays);
     this.opennessCache.set(key, value);
     return value;
   }
@@ -489,12 +505,26 @@ export class LightBaker {
     if (key !== this.bounceKey) {
       this.bounceKey = key;
       this.bounceCache.clear();
+      this.bounceCorners.clear();
     }
     const size = settings.cell ?? 24;
-    const cell = `${Math.floor(start[0] / size)},${Math.floor(start[1] / size)},${Math.floor(start[2] / size)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;
+    if (settings.smooth) {
+      const value = this.blended(this.bounceCorners, start, normal, size, (at) =>
+        this.bounceRays(at, normal, parts, settings),
+      );
+      if (value) return value as Rgb;
+    }
+    const cube = settings.smooth ? Math.min(size, SMALL_CELL) : size;
+    const cell = `${Math.floor(start[0] / cube)},${Math.floor(start[1] / cube)},${Math.floor(start[2] / cube)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;
     const cached = this.bounceCache.get(cell);
     if (cached) return cached;
+    const result = this.bounceRays(start, normal, parts, settings);
+    this.bounceCache.set(cell, result);
+    return result;
+  }
 
+  /** The bounce estimate at one point: `settings.rays` rays, turned by the point's own hash. */
+  private bounceRays(start: Vec3, normal: Vec3, parts: LightParts, settings: NonNullable<MapLighting["bounce"]>): Rgb {
     const rays = settings.rays ?? 8;
     const helper: Vec3 = Math.abs(normal[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
     const tangent = normalize([
@@ -540,8 +570,66 @@ export class LightBaker {
     }
     const result: Rgb = [0, 0, 0];
     for (let k = 0; k < 3; k++) result[k] = (sum[k] / rays) * settings.strength;
-    this.bounceCache.set(cell, result);
     return result;
+  }
+
+  /**
+   * A slowly changing value at `start`, blended from the four corners round
+   * it of a `size` grid laid over the surface's own plane. Corners inside a
+   * solid (past the wall's end) are left out; null when all four are.
+   */
+  private blended(
+    corners: Map<string, number[] | null>,
+    start: Vec3,
+    normal: Vec3,
+    size: number,
+    estimate: (at: Vec3) => number[],
+  ): number[] | null {
+    const steep = [Math.abs(normal[0]), Math.abs(normal[1]), Math.abs(normal[2])];
+    const d = steep[2] >= steep[0] && steep[2] >= steep[1] ? 2 : steep[0] >= steep[1] ? 0 : 1;
+    const u = d === 0 ? 1 : 0;
+    const v = d === 2 ? 1 : 2;
+    const plane = dot(normal, start);
+    // Surfaces a few units apart (a frame on its wall) share their corners
+    const facing = `${normal.map((n) => Math.round(n * 4)).join(",")}:${Math.round(plane / 16)}`;
+    const iu = Math.floor(start[u] / size);
+    const iv = Math.floor(start[v] / size);
+    const fu = start[u] / size - iu;
+    const fv = start[v] / size - iv;
+    let sum: number[] | null = null;
+    let total = 0;
+    for (let corner = 0; corner < 4; corner++) {
+      const du = corner & 1;
+      const dv = corner >> 1;
+      const weight = (du ? fu : 1 - fu) * (dv ? fv : 1 - fv);
+      if (weight < 1e-4) continue;
+      const key = `${iu + du},${iv + dv}:${facing}`;
+      let value = corners.get(key);
+      if (value === undefined) {
+        const at: Vec3 = [0, 0, 0];
+        at[u] = (iu + du) * size;
+        at[v] = (iv + dv) * size;
+        at[d] = (plane - normal[u] * at[u] - normal[v] * at[v]) / normal[d];
+        value = this.solidAt(at) ? null : estimate(at);
+        corners.set(key, value);
+      }
+      if (!value) continue;
+      total += weight;
+      sum ??= value.map(() => 0);
+      for (let k = 0; k < value.length; k++) sum[k] += value[k] * weight;
+    }
+    return sum && total > 1e-3 ? sum.map((x) => x / total) : null;
+  }
+
+  /** Whether a point is inside or on one of the light-blocking boxes (a cut slope counts as its whole box). */
+  private solidAt(p: Vec3): boolean {
+    const [cx, cy] = this.cellOf(p[0], p[1]);
+    // Less than the half unit `shade` starts off its surface, so a surface never counts as inside itself
+    const skin = 0.25;
+    return this.cells[cy * this.columns + cx].some((index) => {
+      const { mins, maxs } = this.occluders[index];
+      return p.every((value, axis) => value > mins[axis] - skin && value < maxs[axis] + skin);
+    });
   }
 
   /**

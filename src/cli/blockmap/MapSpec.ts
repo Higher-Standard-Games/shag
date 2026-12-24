@@ -86,6 +86,13 @@ export interface Box {
    * as a surface facing up.
    */
   wire?: { slant: "rise" | "fall" | "level"; thick: number };
+  /**
+   * How far the box was raised from the height its wall textures line up at:
+   * they go up with it. Wall textures are laid from the world's zero, so a
+   * house built flat (a window or a door a storey) and then set on a hill
+   * would otherwise wear them cut across. 0 when left out.
+   */
+  textureLift?: number;
 }
 
 /** The face a decal box draws, by its outward normal. */
@@ -143,6 +150,8 @@ export interface MapLighting {
     rays?: number;
     /** Samples share one value per cube this size (world units, default 32). */
     cell?: number;
+    /** Blend between samples taken `cell` apart over the surface, so no cube shows as a patch (default false). */
+    smooth?: boolean;
   };
   /**
    * One bounce of sun and lamp light: rays from each surface point find the
@@ -158,6 +167,13 @@ export interface MapLighting {
     rays?: number;
     /** Samples share one value per cube this size (world units, default 24): bounce light changes slowly. */
     cell?: number;
+    /**
+     * Blend between samples taken `cell` apart over the surface (default
+     * false). A cube's few rays make each its own colour, which shows in
+     * shade as a patchwork; blended, a larger `cell` with more `rays` costs
+     * the same and reads as one soft light.
+     */
+    smooth?: boolean;
   };
   /**
    * Day and night: besides the usual single bake, bake each light source on
