@@ -66,13 +66,15 @@ export function lightmapAtlasLayout(pages: number, pageSize: number): LightmapAt
 /**
  * Pack RGB pages (`pageSize` squared x 3 bytes each) into the layout's bordered
  * cells as RGBA in the Q3 lightmap encoding, written into `out` from
- * `offset` (a layer of an array). Unused cells stay as `out` had them.
+ * `offset` (a layer of an array). Unused cells stay as `out` had them. With
+ * `raw` the bytes are copied as they are.
  */
 export function packLightmapAtlas(
   pages: readonly Uint8Array[],
   layout: LightmapAtlasLayout,
   out = new Uint8Array(layout.size * layout.size * 4),
   offset = 0,
+  raw = false,
 ): Uint8Array {
   const { pageSize, columns, cell, size } = layout;
   const curve = Q3_LIGHTMAP_CURVE;
@@ -88,9 +90,9 @@ export function packLightmapAtlas(
         const sx = Math.min(pageSize - 1, Math.max(0, x));
         const from = (sy * pageSize + sx) * 3;
         const to = offset + (row + x0 + 1 + x) * 4;
-        out[to] = curve[page[from]];
-        out[to + 1] = curve[page[from + 1]];
-        out[to + 2] = curve[page[from + 2]];
+        out[to] = raw ? page[from] : curve[page[from]];
+        out[to + 1] = raw ? page[from + 1] : curve[page[from + 1]];
+        out[to + 2] = raw ? page[from + 2] : curve[page[from + 2]];
         out[to + 3] = 255;
       }
     }
@@ -126,11 +128,12 @@ export function createLightmapAtlasArray(
   layout: LightmapAtlasLayout,
   scene: Scene,
   name: string,
+  raw = false,
 ): RawTexture2DArray {
   const layer = layout.size * layout.size * 4;
   const rgba = new Uint8Array(layer * sets.length);
   sets.forEach((pages, i) => {
-    packLightmapAtlas(pages, layout, rgba, i * layer);
+    packLightmapAtlas(pages, layout, rgba, i * layer, raw);
   });
   const texture = new RawTexture2DArray(
     rgba,

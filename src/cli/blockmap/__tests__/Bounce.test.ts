@@ -35,6 +35,26 @@ describe("bounce light", () => {
     expect(lit[0]).toBeGreaterThan(lit[2] * 2);
   });
 
+  it("blends the bounce over a surface when `smooth` is on: no step from one cell to the next", () => {
+    const albedo = { wall: [0.6, 0.3, 0.2] as [number, number, number] };
+    const step = (smooth: boolean) => {
+      const bounce = { strength: 1, radius: 512, cell: 32, rays: 16, smooth };
+      const baker = new LightBaker(boxes, { ...lighting, bounce }, albedo);
+      const row = Array.from({ length: 40 }, (_, k) => baker.shade([80 + k * 4, 100, 0], [0, 0, 1])[0]);
+      return Math.max(...row.slice(1).map((value, k) => Math.abs(value - row[k])));
+    };
+    expect(step(true)).toBeGreaterThan(0);
+    expect(step(true)).toBeLessThan(step(false) / 3);
+  });
+
+  it("leaves out blend corners inside a wall", () => {
+    const albedo = { wall: [0.6, 0.6, 0.6] as [number, number, number] };
+    const bounce = { strength: 1, radius: 512, cell: 48, rays: 16, smooth: true };
+    const baker = new LightBaker(boxes, { ...lighting, bounce }, albedo);
+    // At the foot of the wall the nearest corner to the west is inside it: the light stays the floor's
+    expect(baker.shade([2, 100, 0], [0, 0, 1])[0]).toBeGreaterThan(0.01);
+  });
+
   it("finds the nearest box a ray enters", () => {
     const baker = new LightBaker(boxes, lighting);
     const hit = baker.firstHit([96, 128, 1], [-1, 0, 0], 1000)!;
@@ -59,6 +79,29 @@ describe("macro occlusion, smoothing and sun wrap", () => {
     const open = baker.shade([0, 800, 0], [0, 0, 1])[0];
     expect(open).toBeCloseTo(1, 1);
     expect(between).toBeLessThan(open * 0.8);
+  });
+
+  it("does not hand the dark under a panel on to the panel (smooth)", () => {
+    // A thin panel over every blend corner of the wall round it: both fall back to one value a cube
+    const wall = [box([-16, 0, 0], [0, 512, 512]), box([0, 0, 0], [1, 512, 512])];
+    const smooth: MapLighting = { ...sky, macroOcclusion: { radius: 384, strength: 0.5, cell: 64, smooth: true } };
+    const shade = (baker: LightBaker) => baker.shade([1, 100, 100], [1, 0, 0])[0];
+    const used = new LightBaker(wall, smooth);
+    expect(used.shade([0, 100, 100], [1, 0, 0])[0]).toBeCloseTo(0.5, 6);
+    expect(shade(used)).toBeCloseTo(1, 6);
+    expect(shade(new LightBaker(wall, smooth))).toBeCloseTo(1, 6);
+  });
+
+  it("blends on the low end of a slope as on flat ground (smooth)", () => {
+    // Beside a wall, on a floor that rises 4 units over 512: under the slope is solid, the air over its low end is not
+    const wall = box([0, 512, 0], [512, 528, 512]);
+    const smooth: MapLighting = { ...sky, macroOcclusion: { radius: 384, strength: 0.5, cell: 64, smooth: true } };
+    const flat = new LightBaker([box([0, 0, -16], [512, 512, 0]), wall], smooth);
+    const sloped = new LightBaker([{ ...box([0, 0, -16], [512, 512, 4]), slope: [0, 4, 0, 4] }, wall], smooth);
+    const length = Math.hypot(4, 512);
+    const up: [number, number, number] = [-4 / length, 0, 512 / length];
+    for (let y = 300; y < 500; y += 12)
+      expect(sloped.shade([100, y, 100 / 128], up)[0]).toBeCloseTo(flat.shade([100, y, 0], [0, 0, 1])[0], 1);
   });
 
   it("averages the sun over sub-samples, so a shadow edge gets an in-between value", () => {

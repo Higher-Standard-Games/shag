@@ -53,6 +53,11 @@ describe("packLightmapAtlas", () => {
     }
   });
 
+  it("copies raw pages as they are", () => {
+    const raw = packLightmapAtlas([new Uint8Array([1, 40, 200])], lightmapAtlasLayout(1, 1)!, undefined, 0, true);
+    expect(Array.from(raw.subarray(16, 20))).toEqual([1, 40, 200, 255]);
+  });
+
   it("repeats each page's edge texels in its border", () => {
     const x0 = 0;
     const y0 = layout.cell; // page 2: first cell of the second row

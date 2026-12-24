@@ -42,20 +42,31 @@ interface Faces {
 /**
  * The six planes of an axis-aligned brush, each with three points wound so
  * Q3's normal points out. A sloped box (`slope`, `half`) has its top plane
- * through its corners in place of +Z, and a half its diagonal too.
+ * through its corners in place of +Z, and a half its diagonal too. `lift`
+ * (`Box.textureLift`) shifts the wall textures up with a raised box.
  */
-function brush(mins: Vec3, maxs: Vec3, faces: Faces, scale: number, slope?: Box["slope"], half?: Box["half"]): string {
+function brush(
+  mins: Vec3,
+  maxs: Vec3,
+  faces: Faces,
+  scale: number,
+  slope?: Box["slope"],
+  half?: Box["half"],
+  lift = 0,
+): string {
   const [x1, y1, z1] = mins;
   const [x2, y2, z2] = maxs;
   const s = n(scale);
-  const side = (a: Vec3, b: Vec3, c: Vec3, texture: string) =>
-    `( ${a.map(n).join(" ")} ) ( ${b.map(n).join(" ")} ) ( ${c.map(n).join(" ")} ) ${texture} 0 0 0 ${s} ${s} 0 0 0`;
+  const side = (a: Vec3, b: Vec3, c: Vec3, texture: string, shift = 0) =>
+    `( ${a.map(n).join(" ")} ) ( ${b.map(n).join(" ")} ) ( ${c.map(n).join(" ")} ) ${texture} 0 ${n(shift)} 0 ${s} ${s} 0 0 0`;
+  // Texture shifts are in pixels, t running down
+  const up = lift / scale;
   const lines = [
     "{",
-    side([x1, 0, 0], [x1, 1, 0], [x1, 0, 1], faces.side),
-    side([x2, 0, 0], [x2, 0, 1], [x2, 1, 0], faces.side),
-    side([0, y1, 0], [0, y1, 1], [1, y1, 0], faces.side),
-    side([0, y2, 0], [1, y2, 0], [0, y2, 1], faces.side),
+    side([x1, 0, 0], [x1, 1, 0], [x1, 0, 1], faces.side, up),
+    side([x2, 0, 0], [x2, 0, 1], [x2, 1, 0], faces.side, up),
+    side([0, y1, 0], [0, y1, 1], [1, y1, 0], faces.side, up),
+    side([0, y2, 0], [1, y2, 0], [0, y2, 1], faces.side, up),
     side([0, 0, z1], [1, 0, z1], [0, 1, z1], faces.bottom),
   ];
   if (!slope) lines.push(side([0, 0, z2], [0, 1, z2], [1, 0, z2], faces.top));
@@ -65,8 +76,8 @@ function brush(mins: Vec3, maxs: Vec3, faces: Faces, scale: number, slope?: Box[
     if (half === "x") lines.push(side([x1, y1, c00], [x2, y2, c11], [x2, y1, c10], faces.top));
     else if (half === "y") lines.push(side([x1, y1, c00], [x1, y2, c01], [x2, y2, c11], faces.top));
     else lines.push(side([x1, y1, c00], [x1, y2, c01], [x2, y1, c10], faces.top));
-    if (half === "x") lines.push(side([x1, y1, 0], [x2, y2, 0], [x1, y1, 1], faces.side));
-    if (half === "y") lines.push(side([x1, y1, 0], [x1, y1, 1], [x2, y2, 0], faces.side));
+    if (half === "x") lines.push(side([x1, y1, 0], [x2, y2, 0], [x1, y1, 1], faces.side, up));
+    if (half === "y") lines.push(side([x1, y1, 0], [x1, y1, 1], [x2, y2, 0], faces.side, up));
   }
   lines.push("}");
   return lines.join("\n");
@@ -187,7 +198,7 @@ export function writeMapSource(map: BlockMap, options: MapWriteOptions = {}): st
         ? box.clip
           ? brush(box.mins, box.maxs, { top: CLIP, side: CLIP, bottom: CLIP }, scale)
           : brush(box.mins, box.maxs, { top: CAULK, side: CAULK, bottom: CAULK }, scale)
-        : brush(box.mins, box.maxs, boxFaces(box), scale, box.slope, box.half),
+        : brush(box.mins, box.maxs, boxFaces(box), scale, box.slope, box.half, box.textureLift),
   );
   if (map.sky && boxes.length) worldBrushes.push(...skyShell(mins, maxs, shaderName(map.sky), scale));
   const world = entity(

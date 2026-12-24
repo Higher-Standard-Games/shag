@@ -3,7 +3,7 @@
  * them by time of day (mixed live by `src/engine/lighting/LightmapMixer.ts`).
  *
  * The sets share the main bake's lightmap pages, face rectangles and light
- * grid, and use its byte encoding, so set `s` of page `p` lines up with page
+ * grid, and use the IBSP byte encoding (or, with `even`, even steps), so set `s` of page `p` lines up with page
  * `p` of the BSP. They go into a sidecar next to the BSP
  * (`maps/<name>.daycycle`):
  *
@@ -40,10 +40,15 @@ export interface DayCycleBakes {
   pageCount: number;
   /** Moon strength, 1 = the sun's. */
   moon: number;
+  /** The pages hold light over `EVEN_LIGHT_RANGE` in even steps, not the IBSP byte curve (`DayCycle.even`). */
+  even?: boolean;
   /** The light grid's first point, spacing and point counts, Q3 axes (x fastest, then y, then z). */
   grid: { origin: Vec3; size: Vec3; count: Vec3 };
   sets: DayCycleSet[];
 }
+
+/** The light a full byte of an `even` page stands for: as far as the curve reaches (the lightmap level of IBSP maps). */
+export const EVEN_LIGHT_RANGE = 3;
 
 /**
  * The sun's direction at `hour`: it rises at 6 at right angles to the noon
@@ -97,6 +102,7 @@ export function encodeDayCycle(bakes: DayCycleBakes): Uint8Array {
       pageSize: bakes.pageSize,
       pageCount: bakes.pageCount,
       moon: bakes.moon,
+      ...(bakes.even ? { even: true } : {}),
       grid: bakes.grid,
       sets,
     }),

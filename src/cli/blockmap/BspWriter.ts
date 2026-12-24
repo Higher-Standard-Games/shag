@@ -15,7 +15,7 @@
  */
 
 import { bendBox, chamferable, chamferBox, gridNormal, type NormalGrid, SIDE_NORMALS, sideIndex } from "./Chamfer";
-import { type DayCycleBakes, sunVectorAt } from "./DayCycle";
+import { type DayCycleBakes, EVEN_LIGHT_RANGE, sunVectorAt } from "./DayCycle";
 import { type Bounds, buildLeafTree } from "./LeafTree";
 import { LightBaker, type LightParts } from "./Lighting";
 import { type BlockMap, type Box, CLIP_TEXTURE, type DecalFace, type Vec3 } from "./MapSpec";
@@ -503,6 +503,11 @@ function textureAxes(normal: Vec3, textureScale: number): { sAxis: Vec3; tAxis: 
   return { sAxis: [-k * normal[1], 0, 0], tAxis: [0, 0, -k] };
 }
 
+/** The t offset that takes a raised box's wall textures up with it (`Box.textureLift`); nothing for tops and flat boxes. */
+function liftOffset(box: Box, normal: Vec3, textureScale: number): { tOffset?: number } {
+  return box.textureLift && normal[2] === 0 ? { tOffset: box.textureLift / textureScale } : {};
+}
+
 /** The normal of a decal's face. */
 const DECAL_NORMALS: Record<DecalFace, Vec3> = {
   "+x": [1, 0, 0],
@@ -828,6 +833,7 @@ export function compileBlockMap(input: BlockMap): CompiledBsp {
           v: piece.v,
           normal: piece.normal,
           ...textureAxes(SIDE_NORMALS[t], map.textureScale),
+          ...liftOffset(box, SIDE_NORMALS[t], map.textureScale),
           sky: false,
           ...(piece.poly ? { poly: piece.poly } : {}),
           ...(piece.sampleOffset ? { sampleOffset: piece.sampleOffset } : {}),
@@ -862,6 +868,7 @@ export function compileBlockMap(input: BlockMap): CompiledBsp {
         v: side.v,
         normal: side.normal,
         ...textureAxes(side.normal, map.textureScale),
+        ...liftOffset(box, side.normal, map.textureScale),
         sky: box === skyBox,
         ...(side.poly ? { poly: side.poly } : {}),
       });
@@ -1232,6 +1239,7 @@ function bakeDayCycle(
 ): DayCycleBakes {
   const cycle = map.lighting.dayCycle as NonNullable<BlockMap["lighting"]["dayCycle"]>;
   const noon = baker.sunVector;
+  const encode = cycle.even ? (light: number) => toByte(Math.max(0, light) / EVEN_LIGHT_RANGE) : lightmapByte;
   const bake = (parts: LightParts) => {
     const pages = Array.from({ length: pageCount }, () => new Uint8Array(pageSize * pageSize * 3));
     const directions = deluxe ? pages.map((page) => new Uint8Array(page.length)) : undefined;
@@ -1250,7 +1258,7 @@ function bakeDayCycle(
           directions[luxel.page][luxel.offset + c] = toByte(direction[c] * 0.5 + 0.5);
         }
       }
-      for (let c = 0; c < 3; c++) pages[luxel.page][luxel.offset + c] = lightmapByte(light[c]);
+      for (let c = 0; c < 3; c++) pages[luxel.page][luxel.offset + c] = encode(light[c]);
     }
     return { pages, ...(directions ? { directions } : {}), grid: bakeGrid(parts) };
   };
@@ -1267,7 +1275,7 @@ function bakeDayCycle(
   baker.setSunVector(moon);
   sets.push({ name: "moon", kind: "moon", hour: 0, toSun: moon, ...bake({ sun: true }) });
   baker.setSunVector(noon);
-  return { pageSize, pageCount, moon: cycle.moon, grid, sets };
+  return { pageSize, pageCount, moon: cycle.moon, ...(cycle.even ? { even: true } : {}), grid, sets };
 }
 
 /** A face's bounds: its parallelogram (an outline lies inside it). */

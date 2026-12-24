@@ -19,14 +19,20 @@ import {
   MAX_ARRAY_LAYERS,
 } from "../LightmapMixer";
 
-const built: { name: string; layers: readonly Uint8Array[] }[] = [];
+const built: { name: string; layers: readonly Uint8Array[]; raw?: boolean }[] = [];
 
 vi.mock("../../loader/bsp/mesh/lightmaps", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../loader/bsp/mesh/lightmaps")>();
   return {
     ...actual,
-    createBspLightmapArray: (layers: readonly Uint8Array[], _size: number, _scene: unknown, name: string) => {
-      built.push({ name, layers });
+    createBspLightmapArray: (
+      layers: readonly Uint8Array[],
+      _size: number,
+      _scene: unknown,
+      name: string,
+      raw?: boolean,
+    ) => {
+      built.push({ name, layers, raw });
       return { name, layers, dispose: () => {} };
     },
   };
@@ -102,6 +108,14 @@ describe("LightmapMixer arrays", () => {
     surface(0);
     new LightmapMixer(scene, sets(20, 8)).attach();
     expect(built.map((a) => a.layers.length)).toEqual([160]);
+  });
+
+  it("uploads even pages byte for byte, others on the curve", () => {
+    surface(0);
+    new LightmapMixer(scene, sets(2, 2)).attach();
+    surface(1);
+    new LightmapMixer(scene, { ...sets(2, 2), even: true }).attach();
+    expect(built.map((a) => a.raw)).toEqual([false, true]);
   });
 
   it("samples each slot's set of the material's own page", () => {
