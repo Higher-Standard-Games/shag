@@ -481,6 +481,8 @@ export class LightBaker {
         this.occlusion(at, normal, settings, rays),
       ]);
       if (value) return value[0];
+      // Under a box laid against the surface: never seen, and not to be shared with what is
+      if (this.solidAt(start)) return 1 - settings.strength;
     }
     const cube = settings.smooth ? Math.min(size, SMALL_CELL) : size;
     const key = `${Math.floor(start[0] / cube)},${Math.floor(start[1] / cube)},${Math.floor(start[2] / cube)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;
@@ -513,6 +515,7 @@ export class LightBaker {
         this.bounceRays(at, normal, parts, settings),
       );
       if (value) return value as Rgb;
+      if (this.solidAt(start)) return [0, 0, 0];
     }
     const cube = settings.smooth ? Math.min(size, SMALL_CELL) : size;
     const cell = `${Math.floor(start[0] / cube)},${Math.floor(start[1] / cube)},${Math.floor(start[2] / cube)}:${normal.map((n) => Math.round(n * 4)).join(",")}`;

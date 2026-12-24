@@ -40,7 +40,8 @@ brushes are boxes (`MapReader.ts`, for maps drawn in NetRadiant or SHAGGED).
 
 With `lighting.dayCycle`, the compiler also bakes each light source on its own
 (sky, lamps, the sun at `sunHours`, the moon) on the main bake's lightmap
-pages. `encodeDayCycle` writes them as a `DCYC` sidecar, which
+pages, in the IBSP byte encoding or, with `dayCycle.even`, in even steps that
+keep dim light smooth. `encodeDayCycle` writes them as a `DCYC` sidecar, which
 `src/engine/lighting/LightmapMixer.ts` mixes live by the hour. See
 [Game Modules](../guides/game-modules.md#day-and-night-lighting).
 

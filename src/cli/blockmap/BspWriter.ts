@@ -15,7 +15,7 @@
  */
 
 import { bendBox, chamferable, chamferBox, gridNormal, type NormalGrid, SIDE_NORMALS, sideIndex } from "./Chamfer";
-import { type DayCycleBakes, sunVectorAt } from "./DayCycle";
+import { type DayCycleBakes, EVEN_LIGHT_RANGE, sunVectorAt } from "./DayCycle";
 import { type Bounds, buildLeafTree } from "./LeafTree";
 import { LightBaker, type LightParts } from "./Lighting";
 import { type BlockMap, type Box, CLIP_TEXTURE, type DecalFace, type Vec3 } from "./MapSpec";
@@ -1239,6 +1239,7 @@ function bakeDayCycle(
 ): DayCycleBakes {
   const cycle = map.lighting.dayCycle as NonNullable<BlockMap["lighting"]["dayCycle"]>;
   const noon = baker.sunVector;
+  const encode = cycle.even ? (light: number) => toByte(Math.max(0, light) / EVEN_LIGHT_RANGE) : lightmapByte;
   const bake = (parts: LightParts) => {
     const pages = Array.from({ length: pageCount }, () => new Uint8Array(pageSize * pageSize * 3));
     const directions = deluxe ? pages.map((page) => new Uint8Array(page.length)) : undefined;
@@ -1257,7 +1258,7 @@ function bakeDayCycle(
           directions[luxel.page][luxel.offset + c] = toByte(direction[c] * 0.5 + 0.5);
         }
       }
-      for (let c = 0; c < 3; c++) pages[luxel.page][luxel.offset + c] = lightmapByte(light[c]);
+      for (let c = 0; c < 3; c++) pages[luxel.page][luxel.offset + c] = encode(light[c]);
     }
     return { pages, ...(directions ? { directions } : {}), grid: bakeGrid(parts) };
   };
@@ -1274,7 +1275,7 @@ function bakeDayCycle(
   baker.setSunVector(moon);
   sets.push({ name: "moon", kind: "moon", hour: 0, toSun: moon, ...bake({ sun: true }) });
   baker.setSunVector(noon);
-  return { pageSize, pageCount, moon: cycle.moon, grid, sets };
+  return { pageSize, pageCount, moon: cycle.moon, ...(cycle.even ? { even: true } : {}), grid, sets };
 }
 
 /** A face's bounds: its parallelogram (an outline lies inside it). */

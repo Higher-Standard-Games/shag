@@ -81,6 +81,17 @@ describe("macro occlusion, smoothing and sun wrap", () => {
     expect(between).toBeLessThan(open * 0.8);
   });
 
+  it("does not hand the dark under a panel on to the panel (smooth)", () => {
+    // A thin panel over every blend corner of the wall round it: both fall back to one value a cube
+    const wall = [box([-16, 0, 0], [0, 512, 512]), box([0, 0, 0], [1, 512, 512])];
+    const smooth: MapLighting = { ...sky, macroOcclusion: { radius: 384, strength: 0.5, cell: 64, smooth: true } };
+    const shade = (baker: LightBaker) => baker.shade([1, 100, 100], [1, 0, 0])[0];
+    const used = new LightBaker(wall, smooth);
+    expect(used.shade([0, 100, 100], [1, 0, 0])[0]).toBeCloseTo(0.5, 6);
+    expect(shade(used)).toBeCloseTo(1, 6);
+    expect(shade(new LightBaker(wall, smooth))).toBeCloseTo(1, 6);
+  });
+
   it("averages the sun over sub-samples, so a shadow edge gets an in-between value", () => {
     const sunny: MapLighting = { ...lighting, sunDirection: [0, 0, -1] };
     // A roof edge at x = 0 over the floor

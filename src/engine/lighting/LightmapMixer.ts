@@ -71,6 +71,8 @@ export interface LightmapSets {
   sets: LightmapSetInfo[];
   /** Per set, its pages as RGB bytes. */
   pages: Uint8Array[][];
+  /** The pages hold light in even steps (a full byte is the IBSP lightmap level, 3), not on the IBSP byte curve. */
+  even?: boolean;
   /**
    * Deluxe bakes: per set, the direction page of each page (RGB, the light's
    * direction as `d * 0.5 + 0.5`, Q3 axes; the set's light is over N·L).
@@ -94,6 +96,7 @@ export function parseLightmapSets(buffer: ArrayBuffer): LightmapSets | null {
     pageSize: header.pageSize,
     pageCount: header.pageCount,
     moon: header.moon,
+    ...(header.even ? { even: true } : {}),
     grid: header.grid,
     sets: header.sets.map((set: LightmapSetInfo) => ({
       name: set.name,
@@ -287,7 +290,7 @@ interface LayeredMixArray {
  * lightmap UV) and writes `base * (bspLight + ...)` to the colour; this runs
  * right after it (a higher priority puts its code later at the same point)
  * and swaps that light for the mix: `colour += base * (mix - bspLight)`.
- * The sets keep the IBSP byte encoding, so the mix is scaled by 3 (SHAG's
+ * The sets keep the IBSP byte encoding (or its range in even steps), so the mix is scaled by 3 (SHAG's
  * IBSP lightmap level) times SHAG's lightmap scale (`r_lightmap`, inside
  * `bspLighting.x` with the map's gain, which this divides out). Standard
  * materials only.
@@ -584,7 +587,7 @@ export class LightmapMixer {
       sets.pages.length <= MAX_ARRAY_LAYERS;
     if (atlas && this.atlas) {
       // Layer s is set s; every surface reads "page 0" of a one-page run
-      const texture = createLightmapAtlasArray(sets.pages, atlas, scene, "mixedLightmapAtlas");
+      const texture = createLightmapAtlasArray(sets.pages, atlas, scene, "mixedLightmapAtlas", !!sets.even);
       this.arrays.push({ texture, first: 0, pages: 1 });
     }
     this.state = { sets: new Float32Array(MIX_SLOTS), tints: new Float32Array(MIX_SLOTS * 3) };
@@ -636,7 +639,8 @@ export class LightmapMixer {
       const pages = Math.min(run, sets.pageCount - first);
       const layers = sets.pages.flatMap((set) => set.slice(first, first + pages));
       const name = `mixedLightmaps_${this.arrays.length}`;
-      this.arrays.push({ texture: createBspLightmapArray(layers, sets.pageSize, this.scene, name), first, pages });
+      const texture = createBspLightmapArray(layers, sets.pageSize, this.scene, name, !!sets.even);
+      this.arrays.push({ texture, first, pages });
     }
   }
 
@@ -665,7 +669,13 @@ export class LightmapMixer {
     }
     const directions = this.sets.directions;
     this.layered ??= {
-      texture: createBspLightmapArray(this.sets.pages.flat(), this.sets.pageSize, this.scene, "mixedLightmapLayers"),
+      texture: createBspLightmapArray(
+        this.sets.pages.flat(),
+        this.sets.pageSize,
+        this.scene,
+        "mixedLightmapLayers",
+        !!this.sets.even,
+      ),
       // As SHAG builds its own direction pages: raw bytes, turned to Babylon axes
       directions: directions
         ? createBspLightmapArray(directions.flat(), this.sets.pageSize, this.scene, "mixedDirectionLayers", true, true)

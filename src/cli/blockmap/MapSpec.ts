@@ -191,6 +191,13 @@ export interface DayCycle {
   sunHours: number[];
   /** Moonlight, baked from the night side of the same arc at midnight. Strength 1 = the sun's. */
   moon: number;
+  /**
+   * Store the light in even steps of 1/85 instead of the IBSP byte curve
+   * (default false), whose first steps are ten times as coarse: shade lit by
+   * sky and bounce shows them as patches of colour. `parseLightmapSets` hands
+   * it on as `LightmapSets.even`; a reader that does not know it draws too bright.
+   */
+  even?: boolean;
 }
 
 export interface BlockMap {
